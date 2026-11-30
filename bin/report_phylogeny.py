@@ -23,6 +23,7 @@ Tips are linked to report samples only through the report model:
 Annotation tracks use the model's per-sample annotations and palettes
 (report_annotations.model_tracks), so colours match every other figure.
 """
+import copy
 from collections import Counter, OrderedDict
 from decimal import Decimal
 import math
@@ -537,9 +538,27 @@ def build_explorer(kind, view, model, ctx, figure_id):
                                        ('token', entry['token'] if entry else 'other'),
                                        ('status', track['key'] == 'qc_status' and value or None)]))
         tip['values'] = values
+        tip['tones'] = ' '.join(value['token'] if value else 'none' for value in values)
+        cluster = (sample or {}).get('cluster') or {}
+        cluster_note = ((sample or {}).get('annotations') or {}).get('cluster') or {}
+        tip['cluster'] = OrderedDict([('id', cluster.get('cluster_id')), ('kind', cluster.get('kind')),
+                                      ('label', cluster_note.get('value')),
+                                      ('token', cluster_note.get('token') or 'other')]) if cluster else None
         tip['tooltip'] = _tooltip(tip, tracks, global_tree)
     kinds = Counter(tip['kind'] for tip in tips)
+    # Topology-only view: every edge drawn with equal length from the supplied
+    # root (no supplied length is used or altered). Computed on copies so the
+    # branch-length drawing keeps its own geometry.
+    clado_structure = dict(structure)
+    steps = structure['max_edges'] or 1
+    clado_structure.update(depth=[edges / float(steps) for edges in structure['edges']], stem=False, scale=None)
+    clado_tips = copy.deepcopy(tips)
+    clado_geometry = rect_geometry(clado_structure, nodes, clado_tips, tracks, kind_labels)
     geometry = rect_geometry(structure, nodes, tips, tracks, kind_labels)
+    multi_clusters = OrderedDict()
+    for tip in tips:
+        if tip['cluster'] and tip['cluster']['kind'] == 'multi_sample':
+            multi_clusters.setdefault(tip['cluster']['label'], tip['cluster']['token'])
     internal = []
     for node_id in structure['internal']:
         node = nodes[node_id]
@@ -587,6 +606,12 @@ def build_explorer(kind, view, model, ctx, figure_id):
         ])),
         ('tips', tips), ('internal', internal), ('tracks', tracks), ('hidden_tracks', hidden_tracks),
         ('svg', geometry), ('circular', circular_geometry(structure, nodes, tips, tracks)), ('payload', payload), ('scale', structure['scale']),
+        ('cladogram', OrderedDict([('svg', clado_geometry), ('tips', clado_tips), ('steps', steps)])),
+        ('clusters', [OrderedDict([('label', label), ('token', token)]) for label, token in multi_clusters.items()]),
+        ('track_options', [OrderedDict([('index', index), ('key', track['key']), ('title', track['title']),
+                                        ('entries', [OrderedDict([('label', entry['label']), ('token', entry['token']),
+                                                                  ('count', entry['count'])]) for entry in track['entries']])])
+                           for index, track in enumerate(tracks)]),
         ('missing_samples', [OrderedDict([('id', item['id']),
                                           ('qc', ((item.get('derived') or {}).get('qc_status')) or 'missing'),
                                           ('sources', item.get('sources') or [])]) for item in missing]),

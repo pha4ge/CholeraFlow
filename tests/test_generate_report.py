@@ -397,8 +397,11 @@ class TestRender(unittest.TestCase):
             html = gr.render(ctx, TEMPLATE, os.path.join(d, "r.html"))
             resources = Resources()
             resources.feed(html)
-            # SVG namespace URIs and diagnostic text are not network requests.
-            self.assertEqual(resources.urls, [])
+            # SVG namespace URIs and diagnostic text are not network requests. The
+            # only permitted resource attributes are embedded brand images
+            # (data:image/png URIs), which never trigger a request.
+            self.assertTrue(resources.urls, 'embedded brand images are expected')
+            self.assertEqual([url for url in resources.urls if not url.startswith('data:image/png;base64,')], [])
             self.assertNotIn('@import', html)
 
     def test_caveat_verbatim_in_report(self):

@@ -1,5 +1,63 @@
 # CholeraFlow reporting redesign implementation record
 
+## Explorer upgrade, 2026-11-30 (latest)
+
+Builds on the committed redesign (`fa2b71c`) and the project logos (`82cf010`).
+Validation date: 2026-11-30. Scientific calling, thresholds, references and schemes
+are unchanged; every new view re-displays supplied values only.
+
+**Implemented**
+- Brand: logo masters → `scripts/prepare_report_brand.py` → transparent PNGs in
+  `assets/report_templates/brand/` (wordmark 8 KB, primary 15 KB, emblem 6 KB), embedded
+  as `data:` URIs by `bin/report_assets.py`. Navigation lockup, hero emblem with an
+  original flow/transit motif, collapsed-rail emblem, favicon, print logo.
+- Executive overview: editorial hero with a run-identity grid; **cohort evidence
+  matrix** (30 evidence fields in 7 groups for the demo; tooltips, coverage bars,
+  row selection, SVG/PNG/CSV; tree-ordered rows; run-merged cells for large cohorts).
+- Sample drawer rebuilt (profile strip, output coverage, structured tabs, closest
+  samples by supplied distance) and **side-by-side comparison** of two samples.
+- **Command search** (Ctrl/⌘+K): samples, filter values, sections, figures, actions.
+- **Phylogenetic workspace**: layout switcher with a labelled topology-only view,
+  colour tips by field, reported-cluster shading, zoom/find/labels/tracks toolbar.
+- **Typing profile** now lists every report sample (the no-record sample was
+  previously omitted) with review markers on contradicted CTX/SXT calls.
+- Count axes use whole numbers; older charts use the shared figure toolbar;
+  metadata charts are legible and legends list only occurring categories.
+- Fixes: mobile overflow in the tree workspace; reduced-motion rule (tiny durations
+  made every style change a transition, delaying print styles in emulation);
+  WebKit browser checks (offline emulation blocks `file://`; requests are now
+  route-blocked and recorded instead).
+
+**Validation actually executed (2026-11-30)**
+- `python -m pytest -q` (conda Python 3.13, Jinja2 3.1.6): 529 passed, 2 skipped
+  (skips need real Bactopia output / Snippy alignment).
+- `bash scripts/validate.sh` with Nextflow 24.10.5 and Java 21: exit 0 — tests,
+  config/preview, synthetic smoke workflow, production report vs demonstration
+  parity (25 pages, identical CSS/fonts/JS/branding, 31 identical SVG figures),
+  example vs pipeline report parity, singleton/SNP-only clustering regression and
+  unavailable reference/database/source regression. No genomic results were validated.
+- `tests/report_dom_checks.cjs` (jsdom): passed, including new comparison and
+  command-search checks.
+- `tests/browser/report_browser_checks.cjs`: **Chromium and WebKit passed** (25 pages,
+  search → drawer, filters, dark theme, every export downloaded, valid standalone SVG,
+  print shows all pages, A4/Letter PDFs in Chromium, 390 px fit, no script errors,
+  zero network requests). **Firefox could not be tested**: the Playwright Firefox build
+  fails to launch on this machine (`sandbox_extension_issue_file_to_process … Operation
+  not permitted`, SWGL framebuffer error) even outside the command sandbox.
+- `tests/browser/report_interaction_checks.cjs` (6 viewports × 25 pages) and
+  `tests/browser/report_brand_checks.cjs`: passed in Chromium.
+- Scale renders (`scripts/render_scale_report.py`): 0 → 0.69 MB, 1 → 0.85 MB,
+  2 → 0.92 MB, 10 → 1.35 MB, 120 → 7.5 MB (0.9 s), 300 → 14.3 MB (1.7 s); all
+  load in Chromium without errors or requests. The 4 MB-at-100-samples target is
+  still exceeded because complete records, matrices and three tree drawings are embedded.
+
+**Deferred / known limitations**: offline country map (the country × year matrix
+and tables are the geographic views); Firefox verification; canvas rendering and
+virtualisation for very large matrices/tables; report size at 100+ samples;
+the circular layout is of limited use for very small trees.
+
+---
+
 The subsequent [visual refinement](docs/REPORT_VISUAL_REFINEMENT.md) modernizes the
 figures throughout the report and records the latest **477 passed** validation,
 including production Nextflow/demonstration report parity.

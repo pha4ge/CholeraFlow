@@ -31,7 +31,7 @@ from report_classification import load_classifications
 from report_charts import categories
 from report_model import build_model
 from report_palette import css_tokens, tone_tokens
-from report_assets import font_faces
+from report_assets import brand_images, font_faces
 from report_overview import build_overview_view
 from report_workflow import build_workflow_view
 from report_samples import build_samples_view
@@ -838,6 +838,7 @@ def render(ctx, template_path, output_path):
     template = env.get_template(os.path.basename(template_path))
     ctx = dict(ctx)
     ctx.setdefault('assets', font_faces(tmpl_dir))
+    ctx.setdefault('brand', brand_images(tmpl_dir))
     html = template.render(**ctx)
     with open(output_path, "w", encoding="utf-8") as fh:
         fh.write(html)

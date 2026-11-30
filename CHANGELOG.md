@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased — Explorer brand, evidence overview and workspaces, 2026-11-30
+
+- Brand the report with the CholeraFlow logo: a transparent wordmark lockup in the
+  navigation, the emblem in the hero, collapsed rail and favicon, and the primary
+  logo on printed reports. Images are derived reproducibly from `assets/cholera_logos`
+  (`scripts/prepare_report_brand.py`) and embedded as `data:` PNGs (~31 KB in total).
+- Add a cohort evidence matrix to the executive overview: every sample on one row,
+  30 supplied evidence fields grouped by source, cell-level tooltips, column
+  coverage bars, row selection and SVG/PNG/CSV export; it scales by merging runs.
+- Rebuild the sample record drawer (profile strip, record coverage, structured QC,
+  characterisation, marker and comparative tabs, closest samples by supplied
+  distance) and add a side-by-side comparison of two samples with differences
+  highlighted and their supplied SNP and cgMLST distances.
+- Turn search into a command palette (Ctrl/⌘+K): samples, filter values, sections,
+  figures and real actions (themes, layouts, presentation, print, every download).
+- Upgrade the phylogenetic explorer into a workspace: layout switcher including a
+  clearly labelled topology-only view, colour tips by any recorded field, shading of
+  reported multi-sample clusters, per-figure zoom/find/label/track toolbar.
+- Show every report sample in the species and typing profile (samples without a
+  characterisation record were previously omitted) and mark the CTX/SXT calls that
+  another source contradicts; no call is reinterpreted or preferred.
+- Use whole-number axes for count charts and the shared figure toolbar for older
+  charts; improve metadata chart legibility and legends; fix mobile overflow in the
+  tree workspace.
+- Reduced motion now disables transitions and animations instead of shortening them
+  (a 0.01 ms duration still turned every style change into a transition).
+- Browser checks route-block network requests so WebKit can be tested from `file://`.
+
 ## Unreleased — scientific figure refinement, 2026-11-27
 
 - Rework all shared figures with legible labels, consistent axes and direct values;

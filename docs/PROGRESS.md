@@ -1095,3 +1095,12 @@ Preserved scientific calls and source records. Validation reached 470 passed,
 two expected fixture skips and 39 subtests; offline Chromium and synthetic
 Nextflow checks passed. See [REPORT_VISUAL_REFINEMENT.md](REPORT_VISUAL_REFINEMENT.md)
 for commands, evidence, file scope and limits. No push or merge.
+
+## 2026-11-30 — Report Explorer upgrade (reporting layer only)
+
+- Brand assets from `assets/cholera_logos` embedded; cohort evidence matrix; rebuilt sample
+  drawer with side-by-side comparison; command search; phylogenetic workspace with a
+  topology-only view; typing profile keeps samples without records.
+- Verified: pytest 529 passed / 2 skipped; `scripts/validate.sh` exit 0 (Nextflow 24.10.5);
+  DOM checks; Chromium + WebKit browser checks. Firefox not testable on this machine.
+- Next: offline country map, Firefox check on another machine, report size at 100+ samples.

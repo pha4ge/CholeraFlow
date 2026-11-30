@@ -226,7 +226,44 @@ support; colour-independent states; WCAG 2.2 AA contrast targets.
   by `scripts/vendor_report_icons.py` with an element/attribute allow-list.
 * Fonts: Inter 4.001 and JetBrains Mono 2.211 (SIL OFL 1.1), latin subsets.
 * Licences are stored in `assets/report_templates/LICENSES/` and listed on the
-  report’s *About* page. The brand mark and illustrations are original.
+  report’s *About* page. The hero flow motif and any illustrations are original.
+* Brand: the CholeraFlow logo masters live in `assets/cholera_logos/`.
+  `scripts/prepare_report_brand.py` (Pillow + NumPy, development only) trims them,
+  removes the tagline for the navigation lockup, "unmixes" the flat navy or white
+  background into alpha (so anti-aliased edges stay clean on any surface) and writes
+  `assets/report_templates/brand/{wordmark-reversed,logo-primary,mark}.png` plus a
+  provenance `brand.json`. `bin/report_assets.py:brand_images` validates the PNG
+  signature and size (≤ 256 KB each) and embeds them as `data:image/png` URIs
+  (~31 KB in total, allowed by `img-src data:`). Use: reversed wordmark in the dark
+  navigation, emblem in the hero, collapsed rail and favicon, primary logo in print.
+  The logo's green→red gradient is identity only; it is never used to encode data,
+  so it cannot be confused with the reserved status colours.
+
+## 9a. Signature views added in the Explorer upgrade
+
+* **Cohort evidence matrix** (`bin/report_overview.py`, overview page): one row per
+  sample, one column per supplied evidence field. Cells are drawn as one SVG path
+  per column and state (identical vertically adjacent cells are merged once rows
+  become thinner than a glyph), so 300 samples stay compact. A per-column lookup
+  table (`data-cf-evidence`, one character per cell) feeds tooltips and the CSV
+  export. States: reported (teal), assessed/not reported (pale), not assessed or
+  unavailable (hatch), no record (dashed outline), other value (slate), QC status
+  tones and palette tones for categorical fields. Presence-type typing calls are
+  displayed as present/absent only when the supplied text equals or begins with
+  “present”, “absent” or equals “confirmed”; everything else is “other value”, and
+  tooltips always show the verbatim text.
+* **Sample drawer and comparison** (`js/drawer.js.j2`): `CF.drawer.openCompare(a, b)`
+  shows supplied values side by side, highlights differing display values and
+  reads pairwise distances from the embedded matrices; it never derives new values.
+* **Command search** (`js/shell.js.j2`): samples, filter values, sections, figures
+  and actions; every action calls an existing control or `CF.exports.run`.
+* **Tree workspace** (`bin/report_phylogeny.py`, `partials/tree.html.j2`,
+  `js/phylogeny.js.j2`): a topology-only geometry is computed on copies of the
+  structure (equal steps from the supplied root, no scale bar) so the branch-length
+  drawing is untouched; tips carry `data-tones` (one palette token per track) for
+  colour-by; reported multi-sample cluster rows are shaded from supplied assignments.
+* **Reduced motion** disables transitions and animations outright; a tiny duration
+  would still turn every property change into a transition.
 
 ## 10. Print
 

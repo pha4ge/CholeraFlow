@@ -1,7 +1,7 @@
 """Guard the comparison used for actual Nextflow report outputs."""
 import pytest
 
-from check_report_parity import check_parity
+from check_report_parity import check_parity, design_signature
 
 
 REPORT = ('<style>body{color:teal}</style><section class="cf-page" id="overview">'
@@ -33,7 +33,7 @@ def test_missing_report_bundle_is_rejected():
 
 
 def test_demo_labelling_preserves_production_design_and_figures(tmp_path):
-    from test_generate_report import _full, gr, TEMPLATE
+    from test_generate_report import _full, gr, TEMPLATE, PAGE_IDS
     args = _full(str(tmp_path))
     args.demo = True
     demonstration = gr.render(gr.build_context(args), TEMPLATE, str(tmp_path / 'demo.html'))
@@ -41,4 +41,11 @@ def test_demo_labelling_preserves_production_design_and_figures(tmp_path):
     production = gr.render(gr.build_context(args), TEMPLATE, str(tmp_path / 'production.html'))
     assert 'class="cf-sidebar-demo"' in demonstration
     assert 'class="cf-sidebar-demo"' not in production
-    assert check_parity(demonstration, production, figures=True) == (25, 29)
+    expected = design_signature(demonstration)
+    assert expected['pages'] == PAGE_IDS
+    assert expected['figures'], 'The full fixture must contain scientific SVG figures'
+    # The implementation may deliberately add figures (overview evidence matrix,
+    # metadata heatmaps); exact whole-SVG equality still guards every figure.
+    assert any('cf-evidence-svg' in svg for svg in expected['figures'])
+    assert check_parity(demonstration, production, figures=True) == (
+        len(PAGE_IDS), len(expected['figures']))

@@ -173,6 +173,21 @@ fire(treeLayout, 'change');
 assert.ok(doc.getElementById('cohort-tree').classList.contains('cf-tree-inactive'));
 assert.ok(!doc.getElementById('cohort-tree-circular').classList.contains('cf-tree-inactive'));
 assert.ok(CF.exports.list().some(item=>item.id === 'workflow-svg'));
+/* Side-by-side comparison: supplied values and matrix distances, differences highlighted. */
+CF.drawer.openCompare('VC_HAITI_001', 'VC_KENYA_003');
+const compareBody = doc.querySelector('[data-cf-drawer-body]');
+assert.match(doc.querySelector('[data-cf-drawer-title]').textContent, /VC_HAITI_001 · VC_KENYA_003/);
+assert.ok(compareBody.querySelectorAll('.cf-dr-compare-table tr.is-different').length >= 2, 'differing fields are highlighted');
+assert.match(compareBody.textContent, /SNP distance\s*2/);
+assert.match(compareBody.textContent, /do not establish relatedness/);
+CF.drawer.close();
+/* Command search offers filters, figures and real actions alongside samples. */
+input.value = 'dark'; fire(input, 'input');
+assert.ok(Array.from(doc.querySelectorAll('#cf-search-results [role=option]')).some(option => /Switch to dark theme/.test(option.textContent)));
+input.value = 'Kenya'; fire(input, 'input');
+assert.ok(Array.from(doc.querySelectorAll('#cf-search-results [role=option]')).some(option => /Country: Kenya/.test(option.textContent)));
+input.value = ''; fire(input, 'input');
+
 assert.ok(CF.exports.list().some(item=>item.id === 'network-edges'));
 
 /* ── Without JavaScript every page and figure is present and readable ──── */
