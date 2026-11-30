@@ -21,8 +21,20 @@ samples and figures, interpret missing data, export results and print.
 ## Finding your way around
 
 The report opens on the **Executive overview**: headline measures (each with
-its denominator), reported findings, records that need review, and which
-analyses supplied results. Click any card or finding to jump to its evidence.
+its denominator), reported findings, records that need review, the **cohort
+evidence matrix** and which analyses supplied results. Click any card or finding
+to jump to its evidence.
+
+The **cohort evidence matrix** shows every report sample on one row and every
+supplied evidence field in a column, grouped as metadata, quality, characterisation,
+virulence markers, AMR drug classes, comparative outputs and review flags. Hover a
+cell for its exact supplied value; select a row to open the sample record; click a
+column heading to open that evidence page. A filled cell is a reported call, a pale
+cell was assessed and not reported, hatching means not assessed or unavailable and a
+dashed outline means the sample has no record in that output. The bar under each
+column summarises reported calls over assessed samples. Rows follow the supplied
+tree's tip order when a tree exists. An unfilled marker cell is not phenotypic
+susceptibility and inclusion in a comparative output is not evidence of transmission.
 
 The **sidebar** groups the 25 report pages:
 
@@ -49,7 +61,7 @@ The **sidebar** groups the 25 report pages:
 
 | Key | Action |
 | --- | --- |
-| `/` | Search samples and sections |
+| `/` or `Ctrl`/`⌘` + `K` | Search samples, sections, figures, filter values and actions |
 | `[` and `]` | Previous / next section |
 | `?` | Open the quick guide |
 | `Esc` | Close the details panel, menus, dialogs or presentation mode |
@@ -57,13 +69,25 @@ The **sidebar** groups the 25 report pages:
 
 ## Searching and inspecting samples
 
-Type in the toolbar search to find a sample by its identifier (including tool
-labels such as `*_snippy` that were linked to it) or a report section. Choosing
+Type in the toolbar search (or press `Ctrl`/`⌘` + `K`) to find a sample by its
+identifier (including tool labels such as `*_snippy` that were linked to it), a
+report section, a figure, a metadata value to filter by (for example a country),
+or an action such as *dark*, *print*, *presentation* or any available download. Choosing
 a sample opens its **details panel** without leaving the current view. The panel
 groups everything supplied for that sample — metadata, quality control,
 characterisation, reported markers, comparative results and the original source
 records with file checksums. Records that need review appear at the top with
 both source values.
+
+The panel opens with a profile strip (QC status, country, year, specimen,
+cluster, serogroup and biotype as recorded) and a row of ticks showing which
+supplied outputs hold a record for the sample. The *Comparative results* tab
+lists the closest samples by the supplied SNP and cgMLST distances. Use
+**Compare with…** (or the compare button beside a close sample, or *Compare
+both records side by side* when inspecting a matrix cell) to see two samples'
+supplied values next to each other, with differing fields highlighted and the
+supplied pairwise distances at the top. Matching values do not establish
+relatedness, and a small genetic distance does not establish transmission.
 
 Selecting a sample anywhere — a table row, tree tip, matrix cell, network node or
 chart mark — highlights the same sample in every other view.
@@ -103,6 +127,18 @@ Filters change what is highlighted or listed, never the analytical results:
 Every count states its denominator, for example *2 of 3 assessed samples*.
 Missing values are omitted from figures (never plotted as zero) and the number
 omitted is stated in each caption.
+
+## The phylogenetic explorer
+
+The tree page is a workspace. Choose **Rectangular** or **Circular** (supplied
+branch lengths) or **Topology only** (every edge drawn with equal length; there
+is no scale bar and horizontal distance is not genetic distance). **Colour tips
+by** recolours the tip markers by any recorded field using the report's shared
+colours, and **Shade reported clusters** highlights the tips of each reported
+multi-sample cluster. Each tree has its own toolbar: zoom (also `Ctrl`/`⌘` +
+scroll, or `+`, `-` and `0` when the tree is focused), fit, find a tip (Enter
+for the next match), tip/track/node labels and label size. Nothing is rerooted,
+pruned or reordered; report samples without a tip are listed above the tree.
 
 ## Figures
 

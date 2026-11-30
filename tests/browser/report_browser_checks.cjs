@@ -35,12 +35,20 @@ async function launch(name) {
 
 async function check(name) {
   const browser = await launch(name);
-  const context = await browser.newContext({viewport: {width: 1440, height: 900}, offline: true, reducedMotion: 'reduce', acceptDownloads: true});
-  const page = await context.newPage();
+  // Playwright's WebKit offline emulation also blocks file:// navigation, so WebKit
+  // runs with every non-local request aborted and recorded instead (same guarantee).
+  const context = await browser.newContext({viewport: {width: 1440, height: 900}, offline: name !== 'webkit', reducedMotion: 'reduce', acceptDownloads: true});
   const errors = [];
   const requests = [];
+  await context.route('**/*', route => {
+    const url = route.request().url();
+    if (/^(file|data|blob|about):/.test(url)) return route.continue();
+    requests.push(url);
+    return route.abort();
+  });
+  const page = await context.newPage();
   page.on('pageerror', error => errors.push(String(error && error.message || error)));
-  page.on('request', request => { if (!/^(file|data|blob|about):/.test(request.url())) requests.push(request.url()); });
+  page.on('request', request => { if (!/^(file|data|blob|about):/.test(request.url()) && !requests.includes(request.url())) requests.push(request.url()); });
   const started = Date.now();
   await page.goto('file://' + report, {waitUntil: 'load'});
   const loadMs = Date.now() - started;

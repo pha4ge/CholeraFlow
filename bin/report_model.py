@@ -740,7 +740,7 @@ def _findings(ctx, samples, availability, metrics):
             '#qc', 'shield-check', 'pass')
     species = by_key['species']
     if species['denominator']:
-        add(reported, '{} of {} characterised samples have a reported species confirmation of confirmed.'.format(
+        add(reported, '{} of {} characterised samples have species confirmation reported as "confirmed".'.format(
             species['value'], species['denominator']), '#typing', 'microscope')
     tree = by_key['tree']
     if tree['value']:

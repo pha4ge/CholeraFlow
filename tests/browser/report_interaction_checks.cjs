@@ -30,7 +30,10 @@ fs.mkdirSync(out,{recursive:true});
  await page.waitForFunction(()=>window.CF.state.page==='phylogeny');
  const layout=page.locator('[aria-label="Tree layout"]');
  if(await layout.count()){
-  await layout.selectOption('circular');
+  // The visible control is a segmented radio group that drives the (hidden) layout select.
+  const circular=page.locator('.cf-segmented [data-value="circular"]');
+  if(await circular.count()) await circular.click(); else await layout.selectOption('circular');
+  assert.equal(await layout.inputValue(),'circular');
   assert.equal(await page.locator('#cohort-tree-circular').isVisible(),true);
   await page.screenshot({path:path.join(out,'chromium-circular-tree.png'),fullPage:true});
   await page.evaluate(()=>window.CF.setTheme('dark'));
