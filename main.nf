@@ -80,7 +80,7 @@ def sourceFingerprints() {
 // ── Startup banner ────────────────────────────────────────────────────────────
 log.info """
     ╔══════════════════════════════════════════╗
-    ║           C H O L E R A F L O W         ║
+    ║           C H O L E R A F L O W          ║
     ║   V. cholerae genomic surveillance       ║
     ╚══════════════════════════════════════════╝
     Mode     : ${params.use_case}
