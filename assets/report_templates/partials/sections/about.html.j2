@@ -7,6 +7,13 @@
 {{ page_header(page, 'About CholeraFlow and this offline report.') }}
 <p>CholeraFlow is a Nextflow pipeline for <em>Vibrio cholerae</em> genomic surveillance and outbreak investigation.</p>
 <p>This explorer presents supplied pipeline outputs; it does not perform a new genomic analysis. Runtime assets are embedded, with no telemetry or external requests.</p>
+{% if brand|default({}) %}
+<h3>Bundled CholeraFlow identity</h3>
+<p>The report uses the supplied CholeraFlow logo artwork. These checksums identify the prepared images embedded in this file; they do not describe genomic inputs.</p>
+<div class="cf-table-wrap"><table class="cf-table" aria-label="Embedded CholeraFlow logo provenance"><thead><tr><th scope="col">Asset</th><th scope="col">Use</th><th scope="col">Dimensions</th><th scope="col">SHA-256</th></tr></thead><tbody>
+{% for key, image in brand.items() %}<tr><th scope="row">{{ image.file }}</th><td>{{ image.purpose }}</td><td>{{ image.width }} × {{ image.height }} px</td><td class="cf-mono">{{ image.sha256 }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
 <h3>Asset licences and attribution</h3><p>Lucide icons: ISC, with Feather portions under MIT. Inter and JetBrains Mono: SIL Open Font License 1.1. Workflow artwork and brand motifs are original CholeraFlow illustrations.</p>
 {% for licence in assets.licences %}<details class="cf-disclosure"><summary>{{ licence.file }}</summary><pre class="cf-pre">{{ licence.text }}</pre></details>{% endfor %}
 {{ page_footer(page) }}

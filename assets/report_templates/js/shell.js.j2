@@ -189,31 +189,73 @@ CF.shell = (() => {
     wrap.hidden = false;
     let results = []; let active = -1;
     const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; };
+    const run = (selector) => { const node = CF.qs(selector); if (node) node.click(); };
+    // Quick actions: every entry performs a real report action.
+    const actions = () => {
+      const list = [
+        {label: "Switch to dark theme", icon: "moon", keys: "theme night", run: () => CF.setTheme("dark")},
+        {label: "Switch to light theme", icon: "sun", keys: "theme day", run: () => CF.setTheme("light")},
+        {label: "Match the system theme", icon: "monitor", keys: "theme auto", run: () => CF.setTheme("system")},
+        {label: "Show one section at a time", icon: "layout-dashboard", keys: "layout paged", run: () => run("[data-cf-layout='paged']")},
+        {label: "Show the continuous report", icon: "list", keys: "layout scroll all", run: () => run("[data-cf-layout='continuous']")},
+        {label: "Presentation mode", icon: "presentation", keys: "present focus meeting", run: () => run("[data-cf-action='presentation']")},
+        {label: "Print or save as PDF", icon: "printer", keys: "pdf print", run: () => run("[data-cf-action='print']")},
+        {label: "Open the help guide", icon: "circle-help", keys: "help keyboard shortcuts", run: () => run("[data-cf-action='help']")},
+      ];
+      if (CF.activeFilters().length) list.push({label: "Clear all filters", icon: "x", keys: "filter reset", run: () => CF.clearFilters()});
+      try { CF.initAll(); } catch (error) { /* lazily initialised pages keep their own errors */ }
+      CF.exports.list().forEach(item => {
+        if (item.id === "print") return;
+        const status = CF.exports.status(item);
+        if (status.ok) list.push({label: "Download: " + item.label, icon: "download", keys: "export download " + (item.group || ""), run: () => CF.exports.run(item.id)});
+      });
+      return list;
+    };
+    const figures = () => CF.qsa("main .cf-figure[id]").map(figure => {
+      const page = figure.closest(".cf-page");
+      const title = (figure.querySelector(".cf-figure-title") || {}).textContent || "";
+      const nav = page && (CF.data.navigation || []).find(item => item.id === page.id);
+      return {kind: "figure", id: figure.id, label: title.trim(), group: nav ? nav.title : "Figure"};
+    }).filter(item => item.label);
     const choose = index => {
       const result = results[index];
       if (!result) return;
       close();
       input.value = "";
       if (result.kind === "sample") CF.select(result.id, {trigger: input});
+      else if (result.kind === "filter") { const set = new Set(CF.state.filters[result.field] || []); set.add(result.value); CF.setFilter(result.field, set); }
+      else if (result.kind === "action") result.run();
       else CF.go(result.id);
     };
+    const KIND = {sample: ["test-tube", "Samples"], filter: ["filter", "Filters"], page: ["arrow-right", "Sections"], figure: ["chart-column", "Figures"], action: ["mouse-pointer-click", "Actions"]};
     const render = () => {
       const query = input.value.trim().toLocaleLowerCase();
       list.replaceChildren();
       results = [];
       if (!query) { close(); return; }
+      const matches = text => String(text).toLocaleLowerCase().includes(query);
       const samples = [];
       CF.aliases.forEach((id, label) => { if (label.toLocaleLowerCase().includes(query) && !samples.some(item => item.id === id)) samples.push({kind: "sample", id, label}); });
       samples.sort((a, b) => CF.collator.compare(a.id, b.id));
-      const sections = (CF.data.navigation || []).filter(page => (page.title + " " + page.group).toLocaleLowerCase().includes(query)).map(page => ({kind: "page", id: page.id, label: page.title, group: page.group}));
+      const filters = [];
+      CF.filterFields().forEach(field => Object.entries(field.counts || {}).forEach(([value, count]) => {
+        if (value !== "Not available" && matches(value)) filters.push({kind: "filter", field: field.key, value, label: field.label + ": " + value, group: count + " sample" + (count === 1 ? "" : "s")});
+      }));
+      const sections = (CF.data.navigation || []).filter(page => matches(page.title + " " + page.group)).map(page => ({kind: "page", id: page.id, label: page.title, group: page.group}));
+      const figureHits = figures().filter(item => matches(item.label + " " + item.group));
+      const actionHits = actions().filter(item => matches(item.label + " " + item.keys)).map(item => Object.assign({kind: "action", group: "Action"}, item));
       const shown = samples.slice(0, 8);
-      results = shown.concat(sections.slice(0, 6));
-      if (!results.length) { list.append(CF.el("li", {class: "cf-search-empty", role: "presentation"}, "No samples or sections match “" + input.value.trim() + "”.")); }
-      if (shown.length) list.append(CF.el("li", {class: "cf-search-group", role: "presentation"}, samples.length > shown.length ? "Samples · " + shown.length + " of " + samples.length : "Samples"));
+      results = shown.concat(filters.slice(0, 4), sections.slice(0, 5), figureHits.slice(0, 5), actionHits.slice(0, 6));
+      if (!results.length) list.append(CF.el("li", {class: "cf-search-empty", role: "presentation"}, "Nothing matches “" + input.value.trim() + "”. Try a sample identifier, a country, a figure or an action such as “dark”."));
+      let previous = null;
       results.forEach((result, index) => {
-        if (result.kind === "page" && (index === shown.length)) list.append(CF.el("li", {class: "cf-search-group", role: "presentation"}, "Sections"));
+        if (result.kind !== previous) {
+          previous = result.kind;
+          const label = result.kind === "sample" && samples.length > shown.length ? "Samples · " + shown.length + " of " + samples.length : KIND[result.kind][1];
+          list.append(CF.el("li", {class: "cf-search-group", role: "presentation"}, label));
+        }
         const option = CF.el("li", {id: "cf-search-option-" + index, role: "option", "aria-selected": "false"},
-          CF.icon(result.kind === "sample" ? "test-tube" : "arrow-right"),
+          CF.icon(result.icon || KIND[result.kind][0]),
           CF.el("span", {class: result.kind === "sample" ? "cf-id" : null}, result.label),
           result.kind === "sample" && result.label !== result.id ? CF.el("span", {class: "cf-muted cf-small"}, "→ " + result.id) : null,
           CF.el("span", {class: "cf-search-kind"}, result.kind === "sample" ? "Sample" : result.group));
@@ -442,6 +484,11 @@ CF.shell = (() => {
         if (root.classList.contains("cf-present")) setPresentation(false);
         else if (CF.drawer.isOpen()) CF.drawer.close();
         else closeSidebar();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key).toLowerCase() === "k") {
+        const input = doc.getElementById("cf-search-input");
+        if (input) { event.preventDefault(); input.focus(); input.select(); }
         return;
       }
       if (typing || event.metaKey || event.ctrlKey || event.altKey) return;

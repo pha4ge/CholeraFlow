@@ -6,17 +6,22 @@
 
 /* Sidebar */
 .cf-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--cf-sidebar-w); display: flex; flex-direction: column; background: var(--cf-side-bg); color: var(--cf-side-text); border-right: 1px solid rgba(255, 255, 255, .04); }
-.cf-brand { display: flex; align-items: center; gap: 12px; padding: 18px 18px 14px; }
+.cf-brand { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 6px; padding: 16px 12px 12px 16px; }
+.cf-brand-home { display: flex; align-items: center; gap: 12px; min-width: 0; border-radius: 8px; color: #fff; text-decoration: none; }
+.cf-brand-home:focus-visible { outline-color: var(--cf-side-accent); }
+.cf-brand-logo { display: block; width: 210px; max-width: 100%; height: auto; }
+.cf-brand-emblem { display: none; width: 36px; height: auto; }
 .cf-brand-mark { width: 40px; height: 40px; flex: none; }
 .cf-brand-tile { fill: #163a5a; }
 .cf-brand-rod { fill: none; stroke: #2dd4bf; stroke-width: 5.2; stroke-linecap: round; }
 .cf-brand-flagellum { fill: none; stroke: #99f6e4; stroke-width: 1.6; stroke-linecap: round; }
 .cf-brand-dot { fill: #0f2a43; }
 .cf-brand-tree { fill: none; stroke: #5b8db8; stroke-width: 1.4; stroke-linecap: round; }
-.cf-brand-text { display: flex; flex-direction: column; min-width: 0; }
 .cf-brand-name { color: #fff; font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
-.cf-brand-caption { color: var(--cf-side-muted); font-size: 11.5px; line-height: 1.3; }
-.cf-sidebar-collapse { margin-left: auto; color: var(--cf-side-muted); }
+/* The caption aligns with the wordmark lettering (which starts ~30% into the logo). */
+.cf-brand-caption { grid-column: 1 / -1; margin-top: 2px; color: var(--cf-side-muted); font-size: 10px; font-weight: 650; letter-spacing: .11em; line-height: 1.3; text-transform: uppercase; }
+.cf-brand-caption--logo { margin-top: 1px; padding-left: 4px; font-size: 9.5px; letter-spacing: .1em; white-space: nowrap; }
+.cf-sidebar-collapse { color: var(--cf-side-muted); }
 .cf-sidebar-demo { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 7px 10px; border-radius: var(--cf-radius-sm); background: rgba(251, 191, 36, .12); color: #fcd34d; font-size: var(--cf-text-sm); font-weight: 600; }
 .cf-sidebar-demo .cf-icon { width: 15px; height: 15px; }
 .cf-nav { flex: 1; overflow-y: auto; padding: 4px 10px 16px; scrollbar-width: thin; scrollbar-color: #2c4a66 transparent; }
@@ -43,7 +48,9 @@
 /* Collapsed rail (desktop) */
 .cf-rail .cf-sidebar { width: var(--cf-sidebar-rail); }
 .cf-rail .cf-shell { margin-left: var(--cf-sidebar-rail); }
-.cf-rail .cf-brand { flex-direction: column; padding: 14px 8px; }
+.cf-rail .cf-brand { grid-template-columns: 1fr; justify-items: center; gap: 6px; padding: 14px 8px; }
+.cf-rail .cf-brand-logo, .cf-rail .cf-brand-name, .cf-rail .cf-brand-caption { display: none; }
+.cf-rail .cf-brand-emblem { display: block; }
 .cf-rail .cf-brand-text, .cf-rail .cf-nav-link span, .cf-rail .cf-sidebar-footer, .cf-rail .cf-sidebar-demo span, .cf-rail .cf-nav-group-title { display: none; }
 .cf-rail .cf-sidebar-collapse { margin: 6px 0 0; }
 .cf-rail .cf-nav-link { justify-content: center; padding: 10px; }

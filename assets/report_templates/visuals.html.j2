@@ -4,23 +4,27 @@
 {% set distribution = chart.source_unit is defined %}
 {% set width = 620 %}
 {% set peak = chart.rows|map(attribute='value')|max if chart.kind == 'bars' and chart.rows else 1 %}
+{% set observed = chart.rows|selectattr('value')|map(attribute='value')|map('float')|list %}
+{% set integral = observed == (observed|map('round')|list) %}
+{% set tick_values = ([0, (peak / 2)|round(0, 'ceil'), peak]|unique|list) if integral and peak >= 1 else [0, peak * 0.5, peak] %}
 {% set height = 300 if distribution else (100 + chart.plotted|length * 38 if chart.kind == 'bars' else 350) %}
-<figure class="chart-card cf-chart-card" id="chart-{{ chart.id }}" data-scope="{{ 'filterable' if chart.sample_marks else 'fixed' }}">
-  <header class="chart-heading"><div><p class="cf-chart-eyebrow">{{ 'Pairwise distribution' if distribution else ('Individual observations' if chart.sample_marks or chart.kind == 'scatter' else 'Recorded composition') }}</p><h3 id="title-{{ chart.id }}">{{ chart.title }}</h3></div><button class="button js-svg-export" type="button" hidden aria-label="Download {{ chart.title }} as SVG">{{ icon('download') }} SVG</button></header>
+<figure class="cf-figure chart-card cf-chart-card" id="chart-{{ chart.id }}" data-scope="{{ 'filterable' if chart.sample_marks else 'fixed' }}" data-exports="svg png csv" aria-labelledby="title-{{ chart.id }}">
+  <header class="cf-figure-header"><div class="cf-figure-heading"><p class="cf-chart-eyebrow">{{ 'Pairwise distribution' if distribution else ('Individual observations' if chart.sample_marks or chart.kind == 'scatter' else 'Recorded composition') }}</p><h3 class="cf-figure-title" id="title-{{ chart.id }}">{{ chart.title }}</h3></div>
+    <div class="cf-figure-tools"><span class="cf-scope" data-cf-scope>{{ icon('users') }}<span>{{ 'All samples' if chart.sample_marks else 'Full cohort' }}</span></span><div class="cf-figure-actions" data-cf-figure-actions hidden></div></div></header>
   {% if chart.status == 'ok' %}
   <div class="chart-viewport cf-chart-viewport" tabindex="0" role="region" aria-label="{{ chart.title }} graphic">
   <svg class="report-chart cf-svg" viewBox="0 0 {{ width }} {{ height }}" role="img" aria-labelledby="title-{{ chart.id }} desc-{{ chart.id }}">
     <desc id="desc-{{ chart.id }}">{{ chart.title }}. {{ chart.note }} Complete values appear in the source table.</desc>
     {% if distribution %}
       {% set n = chart.plotted|length %}{% set slot = 480 / (n or 1) %}
-      {% for fraction in [0, 0.5, 1] %}{% set y = 220 - 175*fraction %}<line class="cf-chart-gridline" x1="62" x2="554" y1="{{ y }}" y2="{{ y }}"/><text class="cf-chart-tick" x="50" y="{{ y+4 }}" text-anchor="end">{{ (peak*fraction)|round(1) }}</text>{% endfor %}
+      {% for value in tick_values %}{% set y = 220 - 175*(value/peak if peak else 0) %}<line class="cf-chart-gridline" x1="62" x2="554" y1="{{ y }}" y2="{{ y }}"/><text class="cf-chart-tick" x="50" y="{{ y+4 }}" text-anchor="end">{{ value|int if value == value|int else value|round(1) }}</text>{% endfor %}
       {% for row in chart.plotted %}{% set x = 70 + loop.index0*slot + slot/2 %}{% set h = 175 * (row.value / peak) if peak else 0 %}
       <g><title>{{ row.label }} {{ chart.source_unit }}: {{ row.display }} pairs</title>
       {% if chart.dot_plot %}<line class="cf-chart-stem" x1="{{ x }}" x2="{{ x }}" y1="220" y2="{{ 220-h }}"/><circle class="cf-chart-dot" cx="{{ x }}" cy="{{ 220-h }}" r="7"/>{% else %}<rect class="cf-chart-bar" x="{{ x - [28,slot*0.32]|min }}" y="{{ 220-h }}" width="{{ [56,slot*0.64]|min }}" height="{{ h }}" rx="3"/>{% endif %}
       <text class="cf-chart-value" x="{{ x }}" y="{{ 207-h }}" text-anchor="middle">{{ row.display }}</text><text class="cf-chart-tick" x="{{ x }}" y="242" text-anchor="middle">{{ row.label }}</text></g>{% endfor %}
       <text class="cf-chart-axis-label" x="310" y="280" text-anchor="middle">{{ chart.source_unit }} · each unordered pair counted once</text><text class="cf-chart-tick" x="62" y="20">Number of pairs</text>
     {% elif chart.kind == 'bars' %}
-      {% for fraction in [0, 0.5, 1] %}{% set x = 218 + fraction*306 %}<line class="cf-chart-gridline" x1="{{ x }}" x2="{{ x }}" y1="20" y2="{{ height-60 }}"/><text class="cf-chart-tick" x="{{ x }}" y="{{ height-36 }}" text-anchor="middle">{{ (peak*fraction)|round(2) }}</text>{% endfor %}
+      {% for value in tick_values %}{% set x = 218 + 306*(value/peak if peak else 0) %}<line class="cf-chart-gridline" x1="{{ x }}" x2="{{ x }}" y1="20" y2="{{ height-60 }}"/><text class="cf-chart-tick" x="{{ x }}" y="{{ height-36 }}" text-anchor="middle">{{ value|int if value == value|int else value|round(2) }}</text>{% endfor %}
       {% for row in chart.plotted %}{% set y = 37 + loop.index0*38 %}{% set length = 306 * (row.value/peak) if peak else 0 %}
       <g{% if chart.sample_marks %} data-cf-source-label="{{ row.label }}"{% endif %}><title>{{ row.label }}: {{ row.display }} {{ chart.unit }}</title>
       <text class="cf-chart-label{{ ' cf-chart-mono' if chart.sample_marks else '' }}" x="200" y="{{ y+5 }}" text-anchor="end">{{ row.label|truncate(28,true) }}</text>

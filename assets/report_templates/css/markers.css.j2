@@ -24,3 +24,35 @@
 .cf-typing-profile { display:block; width:100%; min-width:950px; margin:10px 0; }
 .cf-typing-tile { fill:var(--cf-surface-2);stroke:var(--cf-border); }
 @media print{.cf-typing-profile{min-width:0;}}
+
+/* Species and typing profile */
+.cf-typing-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; margin: 0 0 16px; overflow: hidden; border: 1px solid var(--cf-border); border-radius: var(--cf-radius); background: var(--cf-border); }
+.cf-typing-strip > div { display: grid; gap: 2px; padding: 12px 14px; background: var(--cf-surface); color: var(--cf-text-2); font-size: var(--cf-text-sm); }
+.cf-typing-strip-value { color: var(--cf-text); font-size: 24px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cf-typing-strip-value small { color: var(--cf-text-3); font-size: 14px; font-weight: 500; }
+.cf-typing-strip .is-review .cf-typing-strip-value { color: var(--cf-review-ink); }
+svg .cf-typing-head { fill: var(--cf-text-2); font: 700 10.5px var(--cf-font-sans); letter-spacing: .05em; text-transform: uppercase; }
+svg .cf-typing-row { cursor: pointer; }
+svg .cf-typing-row:hover .cf-typing-tile { stroke: var(--cf-accent); }
+svg .cf-typing-row.is-selected .cf-typing-tile { stroke: var(--cf-focus); stroke-width: 2; }
+svg .cf-typing-row.is-filtered-out { opacity: .25; }
+svg .cf-typing-tile { fill: var(--cf-surface-2); stroke: var(--cf-border); stroke-width: 1; }
+svg .cf-typing-cell.is-yes .cf-typing-tile { fill: var(--cf-teal-soft); stroke: #99d8d0; }
+svg .cf-typing-cell.is-na .cf-typing-tile { fill: url(#cf-hatch); }
+svg .cf-typing-cell.is-none .cf-typing-tile { fill: none; stroke: var(--cf-border-strong); stroke-dasharray: 3 3; }
+svg .cf-typing-cell.has-review .cf-typing-tile { stroke: var(--cf-s-review); stroke-width: 1.6; }
+svg .cf-typing-value { fill: var(--cf-text); font: 500 12px var(--cf-font-sans); }
+svg .cf-typing-cell.is-none .cf-typing-value, svg .cf-typing-cell.is-na .cf-typing-value { fill: var(--cf-text-3); font-style: italic; }
+svg .cf-typing-glyph { fill: none; stroke: var(--cf-text-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg .cf-typing-glyph--yes { stroke: var(--cf-teal-deep); }
+svg .cf-typing-q { fill: var(--cf-text-2); font: 700 12px var(--cf-font-sans); }
+svg .cf-typing-review circle { fill: var(--cf-s-review); }
+svg .cf-typing-review path { fill: none; stroke: #ffffff; stroke-width: 1.8; stroke-linecap: round; }
+.cf-typing-swatch.is-yes { background: var(--cf-teal-soft); box-shadow: inset 0 0 0 1px #99d8d0; }
+.cf-typing-swatch.is-no { background: var(--cf-surface-2); box-shadow: inset 0 0 0 1px var(--cf-border); }
+.cf-typing-swatch.is-na { background-color: var(--cf-hatch-bg); background-image: repeating-linear-gradient(45deg, transparent 0 3px, var(--cf-hatch-line) 3px 4px); }
+.cf-typing-swatch.is-none { background: transparent; box-shadow: none; outline: 1px dashed var(--cf-border-strong); outline-offset: -1px; }
+.cf-subheading { margin: 22px 0 10px; font-size: var(--cf-text-lg); }
+:root[data-theme="dark"] svg .cf-typing-cell.is-yes .cf-typing-tile { fill: #0f3a3f; stroke: #1c6b66; }
+:root[data-theme="dark"] svg .cf-typing-glyph--yes { stroke: #5eead4; }
+:root[data-theme="dark"] .cf-typing-swatch.is-yes { background: #0f3a3f; }

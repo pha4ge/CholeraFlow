@@ -1,2 +1,75 @@
-/* overview slice behaviour. Register with CF.module(name, init, {page: "<page id>"}) for lazy pages.
-   Use CF.el / CF.svg / textContent only; never innerHTML with supplied values. */
+/* Executive overview behaviour (overview slice).
+   The cohort evidence matrix is server-rendered; this module adds cell-level
+   tooltips (pointer and keyboard), a source-data CSV and selection follow-up.
+   Values come from the figure's own lookup table and are only re-displayed. */
+CF.module("overview-evidence", () => {
+  const figure = doc.getElementById("overview-evidence");
+  const svg = figure && figure.querySelector("svg[data-cf-evidence]");
+  if (!svg) return;
+  let lookup = null;
+  try { lookup = JSON.parse(svg.dataset.cfEvidence || "null"); } catch (error) { lookup = null; }
+  if (!lookup || !lookup.ids || !lookup.columns) return;
+  const rowHeight = Number(svg.dataset.rowH) || 20;
+  const top = Number(svg.dataset.top) || 0;
+  const heads = CF.qsa(".cf-ev-head", svg);
+  const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const STATE = {yes: "reported", no: "assessed, not reported", na: "not assessed or unavailable", none: "no record in this output",
+    amb: "other value", review: "review", cat: "", status: "QC"};
+  const codeAt = (column, row) => {
+    const codes = column.codes;
+    if (typeof codes === "string") return alphabet.indexOf(codes.charAt(row));
+    return Array.isArray(codes) ? codes[row] : -1;
+  };
+  const cellText = (columnIndex, row) => {
+    const column = lookup.columns[columnIndex];
+    const value = column && column.values[codeAt(column, row)];
+    if (!value) return "";
+    const [state, label] = value;
+    const qualifier = STATE[state] && label.toLowerCase().indexOf(STATE[state]) === -1 && state !== "cat" && state !== "status" ? " (" + STATE[state] + ")" : "";
+    return label + qualifier;
+  };
+  // Column boundaries from the server-rendered heading positions (x of each column centre).
+  const centres = heads.map(head => { const match = /translate\(([-\d.]+)/.exec(head.getAttribute("transform") || ""); return match ? Number(match[1]) - 4 : NaN; });
+  const columnAt = x => {
+    let best = -1; let distance = Infinity;
+    centres.forEach((centre, index) => { const d = Math.abs(centre - x); if (d < distance) { distance = d; best = index; } });
+    return distance <= 14 ? best : -1;
+  };
+  const point = event => {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return null;
+    const p = svg.createSVGPoint(); p.x = event.clientX; p.y = event.clientY;
+    return p.matrixTransform(matrix.inverse());
+  };
+  const describe = (row, columnIndex) => {
+    const id = lookup.ids[row];
+    if (columnIndex < 0) return id + "\nSelect to open the full sample record.";
+    const column = lookup.columns[columnIndex];
+    return id + "\n" + column.group + " · " + column.label + ": " + cellText(columnIndex, row);
+  };
+  svg.addEventListener("pointermove", event => {
+    const target = event.target.closest(".cf-ev-hit");
+    if (!target) return;
+    const p = point(event);
+    if (!p) return;
+    const row = Math.floor((p.y - top) / rowHeight);
+    if (row < 0 || row >= lookup.ids.length) return;
+    target.dataset.tip = describe(row, columnAt(p.x));
+    CF.tooltip.show(target, event.clientX, event.clientY);
+  });
+  // Keyboard: the focused row announces its full evidence line once.
+  CF.qsa(".cf-ev-hit", svg).forEach((hit, row) => {
+    hit.addEventListener("focus", () => {
+      const filled = lookup.columns.map((column, index) => column.label + ": " + cellText(index, row)).join("; ");
+      hit.dataset.tip = lookup.ids[row] + "\nEnter opens the record.";
+      hit.setAttribute("aria-label", "Sample " + lookup.ids[row] + ". " + filled + ". Press Enter to open the record.");
+    });
+  });
+  figure.cfCsv = () => {
+    const header = ["sample_id"].concat(lookup.columns.map(column => column.group + ": " + column.label));
+    const visible = CF.filteredIds();
+    const rows = lookup.ids.map((id, row) => ({id, row})).filter(item => !visible || visible.has(item.id))
+      .map(item => [item.id].concat(lookup.columns.map((column, index) => cellText(index, item.row))));
+    return [header].concat(rows);
+  };
+}, {page: "overview"});
