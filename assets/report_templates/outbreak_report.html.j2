@@ -11,7 +11,8 @@
 <meta name="generator" content="CholeraFlow {{ run.version }}">
 <meta name="description" content="CholeraFlow Genomic Surveillance Explorer: offline report for Vibrio cholerae genomic characterisation and outbreak investigation.">
 <title>CholeraFlow · Genomic Surveillance Explorer{% if demo|default(false) %} (synthetic demonstration){% endif %}</title>
-<style>
+{% set brand = brand|default({}) %}{% if brand.mark %}<link rel="icon" type="image/png" href="{{ brand.mark.uri }}">
+{% endif %}<style>
 {{ assets.css|safe }}
 :root { {{ palette.css.light|safe }} }
 :root[data-theme="dark"] { {{ palette.css.dark|safe }} }
@@ -29,18 +30,23 @@
 
 <aside class="cf-sidebar" id="cf-sidebar" aria-label="Report navigation">
   <div class="cf-brand">
-    <svg class="cf-brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-      <rect width="40" height="40" rx="10" class="cf-brand-tile"/>
-      <path d="M11.5 27.5c-.6-7.4 4.4-13.4 12.6-14.2" class="cf-brand-rod"/>
-      <path d="M24.1 13.3c2.4-.5 3.3-2.6 5.4-2.3 1.9.3 2.1 2.2 3.9 2" class="cf-brand-flagellum"/>
-      <circle cx="11.5" cy="27.5" r="1.1" class="cf-brand-dot"/>
-      <path d="M8 33h7m-3.5 0v-3m9 3h6m-3 0v-2.2" class="cf-brand-tree"/>
-    </svg>
-    <div class="cf-brand-text">
+    <a class="cf-brand-home" href="#overview" title="CholeraFlow · Executive overview">
+    {% if brand.wordmark_reversed %}
+      <img class="cf-brand-logo" src="{{ brand.wordmark_reversed.uri }}" width="210" height="{{ (210 * brand.wordmark_reversed.height / brand.wordmark_reversed.width)|round|int }}" alt="CholeraFlow">
+      {% if brand.mark %}<img class="cf-brand-emblem" src="{{ brand.mark.uri }}" width="36" height="{{ (36 * brand.mark.height / brand.mark.width)|round|int }}" alt="CholeraFlow">{% endif %}
+    {% else %}
+      <svg class="cf-brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect width="40" height="40" rx="10" class="cf-brand-tile"/>
+        <path d="M11.5 27.5c-.6-7.4 4.4-13.4 12.6-14.2" class="cf-brand-rod"/>
+        <path d="M24.1 13.3c2.4-.5 3.3-2.6 5.4-2.3 1.9.3 2.1 2.2 3.9 2" class="cf-brand-flagellum"/>
+        <circle cx="11.5" cy="27.5" r="1.1" class="cf-brand-dot"/>
+        <path d="M8 33h7m-3.5 0v-3m9 3h6m-3 0v-2.2" class="cf-brand-tree"/>
+      </svg>
       <span class="cf-brand-name">CholeraFlow</span>
-      <span class="cf-brand-caption">Genomic Surveillance Explorer</span>
-    </div>
+    {% endif %}
+    </a>
     <button class="cf-icon-btn cf-sidebar-collapse" type="button" data-cf-action="collapse-sidebar" aria-label="Collapse navigation" aria-pressed="false" hidden>{{ icon('panel-left-close') }}</button>
+    <span class="cf-brand-caption{% if brand.wordmark_reversed %} cf-brand-caption--logo{% endif %}">Genomic Surveillance Explorer</span>
   </div>
   {% if demo|default(false) %}<p class="cf-sidebar-demo">{{ icon('flask-conical') }}<span>Synthetic demonstration</span></p>{% endif %}
   <nav class="cf-nav" aria-label="Report sections">
@@ -72,8 +78,8 @@
     <div class="cf-toolbar-search" data-cf-search hidden>
       <label class="cf-search">
         {{ icon('search') }}
-        <span class="sr-only">Search samples and report sections</span>
-        <input type="search" id="cf-search-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cf-search-results" autocomplete="off" spellcheck="false" placeholder="Search samples or sections">
+        <span class="sr-only">Search samples, sections, figures, filters and actions</span>
+        <input type="search" id="cf-search-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cf-search-results" autocomplete="off" spellcheck="false" placeholder="Search samples, figures, filters or actions">
         <kbd class="cf-kbd" aria-hidden="true">/</kbd>
       </label>
       <ul class="cf-search-results" id="cf-search-results" role="listbox" aria-label="Search results" hidden></ul>
@@ -163,7 +169,7 @@
     </ul>
     <h3>Keyboard</h3>
     <ul class="cf-help-keys">
-      <li><kbd class="cf-kbd">/</kbd> search samples and sections</li>
+      <li><kbd class="cf-kbd">/</kbd> or <kbd class="cf-kbd">Ctrl</kbd> <kbd class="cf-kbd">K</kbd> search samples, sections, figures, filters and actions</li>
       <li><kbd class="cf-kbd">[</kbd> <kbd class="cf-kbd">]</kbd> previous / next section</li>
       <li><kbd class="cf-kbd">Esc</kbd> close panels, menus and dialogs</li>
       <li><kbd class="cf-kbd">?</kbd> open this guide</li>

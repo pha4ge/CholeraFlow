@@ -47,7 +47,8 @@ svg .cf-seq-{{ ramp }}-{{ step }} { fill: var(--cf-{{ ramp }}-{{ step }}); }
 .cf-swatch.cf-tone-na, .cf-cell.cf-tone-na { background-image: repeating-linear-gradient(45deg, transparent 0 3px, var(--cf-hatch-line) 3px 4px); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  /* none, not a tiny duration: a .01ms duration still makes every property change a transition. */
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 @media (forced-colors: active) {
   .cf-swatch, .cf-badge, .cf-metric, .cf-panel, .cf-figure { forced-color-adjust: auto; border: 1px solid CanvasText; }

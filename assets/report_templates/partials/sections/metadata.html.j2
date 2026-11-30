@@ -23,12 +23,13 @@
 {% else %}{% for col in t.columns %}{% for segment in col.segments %}<rect class="cf-tone-{{ segment.token }}" x="{{ col.x }}" y="{{ segment.y+12 }}" width="{{ col.w }}" height="{{ segment.h }}" rx="2"><title>{{ col.month }} · {{ segment.category }}: {{ segment.count }} records</title></rect>{% endfor %}{% endfor %}{% endif %}
 {% set ay=t.base if t.form == 'months' else t.axis_y %}<line class="cf-chart-axis" x1="{{ t.x0 }}" x2="{{ t.x1 }}" y1="{{ ay+12 }}" y2="{{ ay+12 }}"/>{% for tick in t.ticks %}<text class="cf-chart-tick" x="{{ tick.pos }}" y="{{ ay+34 }}" text-anchor="middle">{{ tick.text }}</text>{% endfor %}
 </svg></div>
-{{ legend(model.palettes.country['values'].values()|list, 'Recorded country', counts=false) }}
+{% set used_countries = model.palettes.country.counts|default({}) %}{{ legend(model.palettes.country['values'].values()|selectattr('value', 'in', used_countries)|list, 'Recorded country', counts=false) }}
 {% else %}{{ empty_state('No collection timeline','Valid collection dates were not supplied. No dates are inferred from identifiers.') }}{% endif %}
 {% endcall %}
+{% include 'partials/country_year.html.j2' %}
 {% call panel('Metadata coverage', 'clipboard-list', 'Recorded fields across the report cohort; blanks remain missing.') %}
 {% for field in v.completeness %}<div class="cf-completeness-row"><span>{{ field.label }}</span><div class="cf-completeness-track"><i style="width:{{ 100*field.count/(field.total or 1) }}%"></i></div><strong>{{ field.count }} / {{ field.total }}</strong></div>{% endfor %}
-<details class="cf-disclosure"><summary>Country × collection year · sample counts</summary><div class="scroll"><table aria-label="Country by collection year"><tr><th>Country</th><th>Year</th><th>Sample records</th></tr>{% for row in v.country_year %}<tr><td>{{ row.country }}</td><td>{{ row.year }}</td><td>{{ row.count }}</td></tr>{% endfor %}</table></div></details>
+
 {% endcall %}
 {% if metadata_rows %}
   <details class="source-details"><summary>Recorded metadata ({{ metadata_rows|length }} rows)</summary><div class="scroll"><table aria-label="Recorded sample metadata">

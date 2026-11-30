@@ -1,24 +1,149 @@
-/* Tree controls change presentation only: no rerooting, pruning or branch rescaling. */
+/* Phylogenetic workspace. Controls change presentation only: no rerooting,
+   pruning, ladderising or branch rescaling. Tip colours come from the shared
+   palette tokens already attached to each tip (data-tones, track order). */
 CF.module("phylogeny", () => {
- const page=doc.getElementById("phylogeny");
- const panels=CF.qsa(".tree-panel",page); if(!panels.length)return;
- const selector=CF.el("select",{"aria-label":"Tree layout",class:"cf-select"},CF.el("option",{value:"rectangular"},"Rectangular"),CF.el("option",{value:"circular"},"Circular"),CF.el("option",{value:"both"},"Both layouts"));
- const setLayout=()=>panels.forEach(panel=>panel.classList.toggle("cf-tree-inactive",selector.value!=="both"&&!panel.querySelector(".tree-"+selector.value)));
- selector.addEventListener("change",setLayout); page.querySelector(".cf-page-header").after(CF.el("label",{class:"cf-field"},"Tree layout",selector));setLayout();
- panels.forEach(panel=>{
-  const svg=panel.querySelector("svg.tree-svg");const controls=panel.querySelector(".tree-controls");if(!svg||!controls)return;
-  const zoom=panel.querySelector(".tree-zoom");const viewport=panel.querySelector(".tree-viewport");
-  if(svg.classList.contains("tree-circular"))zoom.addEventListener("input",()=>{svg.style.height=(640*Number(zoom.value)/100)+"px";});
-  const checkbox=(text,cls,handler)=>{const input=CF.el("input",{type:"checkbox",checked:true});input.addEventListener("change",()=>handler(input.checked));controls.append(CF.el("label",null,input," "+text));};
-  checkbox("Tip labels","labels",on=>svg.classList.toggle("cf-tree-no-labels",!on));
-  checkbox("Metadata tracks","tracks",on=>svg.classList.toggle("cf-tree-no-tracks",!on));
-  const size=CF.el("input",{type:"range",min:8,max:20,value:12,"aria-label":"Tree label size"});const labelSize=()=>{const box=svg.viewBox.baseVal;const bounds=svg.getBoundingClientRect();const factor=Math.min(bounds.width/box.width,bounds.height/box.height)||1;CF.qsa(".tree-tip",svg).forEach(tip=>tip.style.fontSize=(Number(size.value)/factor)+"px");};
-  if(svg.classList.contains("tree-circular")&&CF.qsa(".tree-tip",svg).length>60)size.value=9;
-  size.addEventListener("input",labelSize);
-  if(svg.classList.contains("tree-circular")){CF.raf(labelSize);selector.addEventListener("change",()=>CF.raf(labelSize));}controls.append(CF.el("label",null,"Label size ",size));
-  const reset=CF.el("button",{type:"button",class:"cf-btn cf-btn--sm"},"Fit / reset");reset.addEventListener("click",()=>{zoom.value=100;svg.style.width="100%";svg.style.removeProperty("height");viewport.scrollLeft=viewport.scrollTop=0;panel.querySelector(".tree-find").value="";CF.qsa(".tree-tip",svg).forEach(t=>{t.classList.remove("match");t.style.removeProperty("font-size");});});
-  const focus=CF.el("button",{type:"button",class:"cf-btn cf-btn--sm"},"Focus figure");focus.addEventListener("click",()=>CF.focusFigure(panel));controls.append(reset,focus);
-  CF.qsa(".tree-tip",svg).forEach(tip=>{const id=CF.resolve(tip.dataset.tipLabel);if(id){tip.dataset.cfSelect=id;tip.dataset.cfSample=id;tip.tabIndex=0;tip.setAttribute("role","button");tip.setAttribute("aria-label","Inspect sample "+tip.dataset.tipLabel);}});
-  panel.dataset.scope="filterable";
- });
-}, {page:"phylogeny"});
+  const page = doc.getElementById("phylogeny");
+  const panels = CF.qsa(".tree-panel", page);
+  if (!panels.length) return;
+  const workspace = page.querySelector("[data-tree-workspace]");
+  let tracks = []; let clusters = [];
+  try { tracks = JSON.parse((workspace && workspace.dataset.cfTracks) || "[]"); clusters = JSON.parse((workspace && workspace.dataset.cfClusters) || "[]"); } catch (error) { tracks = []; }
+  const button = (icon, label, handler, extra) => {
+    const node = CF.el("button", Object.assign({type: "button", class: "cf-icon-btn cf-icon-btn--sm", "aria-label": label, "data-tip": label}, extra || {}), CF.icon(icon));
+    node.addEventListener("click", handler);
+    return node;
+  };
+  const group = (...children) => CF.el("div", {class: "tree-tool-group"}, ...children);
+
+  /* ── Workspace: layout, colour-by and cluster bands (all panels) ──────── */
+  const LAYOUTS = [["rectangular", "Rectangular", "git-branch"], ["circular", "Circular", "orbit"], ["topology", "Topology only", "git-fork"], ["both", "All layouts", "layout-grid"]];
+  const select = CF.el("select", {"aria-label": "Tree layout", class: "cf-select", hidden: ""}, ...LAYOUTS.map(([value, label]) => CF.el("option", {value}, label)));
+  const segmented = CF.el("div", {class: "cf-segmented", role: "radiogroup", "aria-label": "Choose a tree layout"});
+  const setLayout = () => {
+    panels.forEach(panel => panel.classList.toggle("cf-tree-inactive", select.value !== "both" && panel.dataset.layout !== select.value));
+    CF.qsa("button", segmented).forEach(item => item.setAttribute("aria-checked", String(item.dataset.value === select.value)));
+    CF.raf(() => panels.forEach(panel => panel.cfLabelSize && panel.cfLabelSize()));
+  };
+  LAYOUTS.forEach(([value, label, icon]) => {
+    const item = CF.el("button", {type: "button", role: "radio", "aria-checked": "false", "data-value": value}, CF.icon(icon), CF.el("span", null, label));
+    item.addEventListener("click", () => { select.value = value; select.dispatchEvent(new Event("change", {bubbles: true})); });
+    segmented.append(item);
+  });
+  select.addEventListener("change", setLayout);
+  const colour = CF.el("select", {class: "cf-select cf-select--sm", "aria-label": "Colour tips by"}, CF.el("option", {value: ""}, "Single colour"), ...tracks.map(track => CF.el("option", {value: String(track.index)}, track.title)));
+  const legend = workspace && workspace.querySelector("[data-tree-colour-legend]");
+  const paint = () => {
+    const index = colour.value === "" ? -1 : Number(colour.value);
+    CF.qsa(".tree-tip-group", page).forEach(tip => {
+      const terminal = tip.querySelector(".tree-terminal");
+      if (!terminal) return;
+      Array.from(terminal.classList).filter(name => name.startsWith("cf-tone-")).forEach(name => terminal.classList.remove(name));
+      const token = index < 0 ? null : (tip.dataset.tones || "").split(" ")[index];
+      terminal.classList.toggle("is-coloured", Boolean(token));
+      if (token) terminal.classList.add("cf-tone-" + (token === "none" ? "na" : token));
+    });
+    if (!legend) return;
+    legend.replaceChildren();
+    legend.hidden = index < 0;
+    if (index < 0) return;
+    const track = tracks.find(item => item.index === index);
+    legend.append(CF.el("span", {class: "cf-legend-title"}, "Tips coloured by " + track.title.toLowerCase()),
+      CF.el("ul", null, ...track.entries.map(entry => CF.el("li", {class: "cf-legend-item"}, CF.el("span", {class: "cf-swatch cf-tone-" + entry.token, "aria-hidden": "true"}), CF.el("span", null, entry.label), CF.el("span", {class: "cf-legend-count"}, String(entry.count))))));
+    CF.announce("Tips coloured by " + track.title);
+  };
+  colour.addEventListener("change", paint);
+  const bands = CF.el("input", {type: "checkbox", checked: ""});
+  bands.addEventListener("change", () => CF.qsa("svg.tree-svg", page).forEach(svg => svg.classList.toggle("show-clusters", bands.checked)));
+  const controls = workspace && workspace.querySelector("[data-tree-controls]");
+  if (controls) {
+    controls.append(
+      CF.el("div", {class: "tree-control"}, CF.el("span", {class: "tree-control-label"}, "Layout"), segmented, select),
+      CF.el("label", {class: "tree-control"}, CF.el("span", {class: "tree-control-label"}, "Colour tips by"), colour),
+      clusters.length ? CF.el("label", {class: "tree-control tree-control--check"}, bands, CF.el("span", null, "Shade reported clusters"),
+        CF.el("span", {class: "tree-cluster-keys"}, ...clusters.map(item => CF.el("span", {class: "cf-dr-chip"}, CF.el("span", {class: "cf-swatch cf-tone-" + item.token, "aria-hidden": "true"}), CF.el("span", null, item.label))))) : null);
+    controls.hidden = false;
+  } else {
+    page.querySelector(".cf-page-header").after(CF.el("label", {class: "cf-field"}, "Tree layout", select));
+    select.hidden = false;
+  }
+  select.value = "rectangular";
+  setLayout();
+
+  /* ── Per-panel toolbar: zoom, find, labels, tracks, internal labels ───── */
+  panels.forEach(panel => {
+    const svg = panel.querySelector("svg.tree-svg");
+    const bar = panel.querySelector("[data-tree-toolbar]");
+    const viewport = panel.querySelector(".tree-viewport");
+    if (!svg || !bar || !viewport) return;
+    const circular = svg.classList.contains("tree-circular");
+    let zoom = 1;
+    const applyZoom = () => {
+      if (circular) { svg.style.height = Math.round(620 * zoom) + "px"; svg.style.width = zoom === 1 ? "" : Math.round(viewport.clientWidth * zoom) + "px"; }
+      else svg.style.width = Math.round(zoom * 100) + "%";
+      zoomLabel.textContent = Math.round(zoom * 100) + "%";
+      labelSize();
+    };
+    const setZoom = value => { zoom = Math.min(8, Math.max(0.5, value)); applyZoom(); };
+    const zoomLabel = CF.el("span", {class: "tree-zoom-value", "aria-live": "polite"}, "100%");
+    const tips = CF.qsa(".tree-tip", svg);
+    const find = CF.el("input", {type: "search", class: "cf-input cf-input--sm", placeholder: "Find tip", "aria-label": "Find a tip in the " + (panel.dataset.layout || "") + " tree"});
+    const count = CF.el("span", {class: "tree-match-count", "aria-live": "polite"});
+    let matches = []; let cursor = -1;
+    const focusMatch = step => {
+      if (!matches.length) return;
+      cursor = (cursor + step + matches.length) % matches.length;
+      matches.forEach((tip, index) => tip.classList.toggle("is-current", index === cursor));
+      CF.scrollTo(matches[cursor], {block: "center", inline: "center"});
+      count.textContent = (cursor + 1) + " of " + matches.length;
+    };
+    find.addEventListener("input", () => {
+      const query = find.value.trim().toLocaleLowerCase();
+      matches = tips.filter(tip => query && (tip.dataset.tipLabel || "").toLocaleLowerCase().includes(query));
+      tips.forEach(tip => { tip.classList.toggle("match", matches.includes(tip)); tip.classList.remove("is-current"); });
+      cursor = -1;
+      count.textContent = query ? (matches.length ? matches.length + " match" + (matches.length === 1 ? "" : "es") : "No matching tip") : "";
+      if (matches.length) focusMatch(1);
+    });
+    find.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); focusMatch(event.shiftKey ? -1 : 1); } });
+    const toggle = (label, cls, initial) => {
+      const input = CF.el("input", {type: "checkbox"});
+      input.checked = initial;
+      input.addEventListener("change", () => svg.classList.toggle(cls, !input.checked));
+      return CF.el("label", {class: "tree-check"}, input, CF.el("span", null, label));
+    };
+    const size = CF.el("input", {type: "range", min: 7, max: 22, value: 12, "aria-label": "Tip label size"});
+    if (circular && tips.length > 60) size.value = 9;
+    const labelSize = () => {
+      const box = svg.viewBox.baseVal; const bounds = svg.getBoundingClientRect();
+      const factor = box && box.width ? Math.min(bounds.width / box.width, bounds.height / box.height) || 1 : 1;
+      tips.forEach(tip => { tip.style.fontSize = (Number(size.value) / factor) + "px"; });
+    };
+    panel.cfLabelSize = labelSize;
+    size.addEventListener("input", labelSize);
+    bar.append(
+      group(button("zoom-out", "Zoom out", () => setZoom(zoom / 1.25)), zoomLabel, button("zoom-in", "Zoom in", () => setZoom(zoom * 1.25)),
+        button("maximize-2", "Fit to view", () => { setZoom(1); viewport.scrollLeft = viewport.scrollTop = 0; })),
+      group(CF.el("label", {class: "tree-find"}, CF.icon("search"), find), count,
+        button("chevron-up", "Previous match", () => focusMatch(-1)), button("chevron-down", "Next match", () => focusMatch(1))),
+      group(toggle("Tip labels", "cf-tree-no-labels", true), circular ? null : toggle("Tracks", "cf-tree-no-tracks", true), toggle("Node labels", "cf-tree-no-nodes", true)),
+      group(CF.el("label", {class: "tree-size"}, CF.icon("type"), size)),
+      group(button("rotate-ccw", "Reset view", () => { setZoom(1); size.value = circular && tips.length > 60 ? 9 : 12; labelSize(); find.value = ""; find.dispatchEvent(new Event("input")); viewport.scrollLeft = viewport.scrollTop = 0; })));
+    bar.hidden = false;
+    viewport.addEventListener("wheel", event => { if (!event.ctrlKey && !event.metaKey) return; event.preventDefault(); setZoom(zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12)); }, {passive: false});
+    viewport.addEventListener("keydown", event => {
+      if (event.target !== viewport) return;
+      if (event.key === "+" || event.key === "=") { event.preventDefault(); setZoom(zoom * 1.25); }
+      else if (event.key === "-" || event.key === "_") { event.preventDefault(); setZoom(zoom / 1.25); }
+      else if (event.key === "0") { event.preventDefault(); setZoom(1); }
+    });
+    if (circular) CF.raf(labelSize);
+  });
+
+  /* ── Linked selection: reveal the selected sample's tip ───────────────── */
+  CF.on("select", detail => {
+    if (!detail || !detail.id || CF.state.page !== "phylogeny") return;
+    const panel = panels.find(item => !item.classList.contains("cf-tree-inactive"));
+    const tip = panel && CF.bySample(detail.id, panel)[0];
+    if (tip && detail.source !== "tree") CF.scrollTo(tip, {block: "center", inline: "center"});
+  });
+}, {page: "phylogeny"});

@@ -5,14 +5,39 @@
 {%- from 'partials/network.html.j2' import network_panel -%}
 {%- set page = nav.pages['typing'] -%}
 {{ page_header(page, 'Reported species confirmation, serogroup, biotype, CTX prophage and SXT element calls.') }}
-{% if characterisation.rows %}
-{% call figure('typing-profile', 'The reported characterisation profile', 'Read each supplied sample across its independently reported calls.', scope='fixed', exports=('svg','png'), caption=characterisation.rows|length ~ ' characterised records among ' ~ model.sample_count ~ ' report identifiers. No species, serogroup, biotype or element call is inferred from another field.') %}
-<div class="cf-figure-viewport" tabindex="0" role="region" aria-label="Reported typing profiles"><svg class="cf-svg cf-typing-profile" viewBox="0 0 1100 {{ 70+characterisation.rows|length*42 }}" role="img" aria-label="Reported characterisation calls by sample">
-{% set fields=[('species_confirmation','Species call'),('serogroup','Serogroup'),('biotype','Biotype'),('ctx_prophage','CTX prophage'),('sxt_element','SXT element')] %}
-{% for field,label in fields %}<text class="cf-chart-tick" x="{{ 190+loop.index0*178+82 }}" y="24" text-anchor="middle">{{ label }}</text>{% endfor %}
-{% for row in characterisation.rows %}{% set y=40+loop.index0*42 %}<text class="cf-chart-label cf-chart-mono" x="174" y="{{ y+21 }}" text-anchor="end">{{ row.sample|truncate(26,true) }}</text>{% for field,label in fields %}<g><title>{{ row.sample }} · {{ label }}: {{ row[field] }}</title><rect class="cf-typing-tile" x="{{ 190+loop.index0*178 }}" y="{{ y }}" width="166" height="32" rx="4"/><text class="cf-chart-label" x="{{ 190+loop.index0*178+83 }}" y="{{ y+21 }}" text-anchor="middle">{{ (row[field] or 'Not recorded')|truncate(24,true) }}</text></g>{% endfor %}{% endfor %}
-</svg></div>{% endcall %}{% endif %}
-<details class="cf-disclosure"><summary>Explore cohort call distributions</summary>{{ chart_grid(charts.typing) }}</details>
+{% set tp = views.markers.typing %}
+{% if tp.total %}
+<div class="cf-typing-strip" role="list" aria-label="Characterisation coverage">
+  <div role="listitem"><span class="cf-typing-strip-value">{{ tp.characterised }}<small>/{{ tp.total }}</small></span><span>report samples with a characterisation record</span></div>
+  {% for column in tp.columns %}<div role="listitem"><span class="cf-typing-strip-value">{{ column.recorded }}<small>/{{ tp.total }}</small></span><span>{{ column.label }} reported</span></div>{% endfor %}
+  {% if tp.review %}<div role="listitem" class="is-review"><span class="cf-typing-strip-value">{{ tp.review }}</span><span>with a cross-source call to review</span></div>{% endif %}
+</div>
+{% call figure('typing-profile', 'The reported characterisation profile', 'Every report sample, with each independently reported call shown verbatim.', scope='filterable', exports=('svg','png'), caption=tp.characterised ~ ' of ' ~ tp.total ~ ' report samples have a characterisation record; samples without one are shown, not omitted. No species, serogroup, biotype or element call is inferred from another field.', note='Present, absent and other values follow the supplied text (a value beginning with “present” or “absent”, or “confirmed” for species). Review markers show where another source reports a different call for the same element; both values are kept and neither is preferred.') %}
+{% set colw = 166 %}{% set left = 190 %}{% set rowh = 40 %}
+<div class="cf-figure-viewport" tabindex="0" role="region" aria-label="Reported typing profiles (scrollable)"><svg class="cf-svg cf-typing-profile" viewBox="0 0 {{ left + tp.columns|length * colw + 10 }} {{ 46 + tp.rows|length * rowh }}" role="img" aria-label="Reported characterisation calls for {{ tp.total }} report samples">
+{% for column in tp.columns %}<text class="cf-typing-head" x="{{ left + loop.index0 * colw + 4 }}" y="22">{{ column.label }}</text>{% endfor %}
+{% for row in tp.rows %}{% set y = 34 + loop.index0 * rowh %}<g class="cf-typing-row" data-cf-sample="{{ row.id }}" data-cf-select="{{ row.id }}"><title>{{ row.id }}: open the sample record</title>
+<text class="cf-chart-label cf-chart-mono" x="{{ left - 16 }}" y="{{ y + 20 }}" text-anchor="end">{{ row.id|truncate(24, true, '…', 0) }}</text>
+{% for cell in row.cells %}{% set x = left + loop.index0 * colw %}<g class="cf-typing-cell is-{{ cell.state }}{% if cell.review %} has-review{% endif %}"><title>{{ row.id }} · {{ tp.columns[loop.index0].label }}: {{ cell.value }}{% if cell.review %} — review: {{ cell.review }}{% endif %}</title>
+<rect class="cf-typing-tile" x="{{ x }}" y="{{ y }}" width="{{ colw - 10 }}" height="{{ rowh - 8 }}" rx="6"/>
+{% if cell.state == 'cat' %}<circle class="cf-tone-{{ cell.tone }}" cx="{{ x + 14 }}" cy="{{ y + 16 }}" r="5"/>{% elif cell.state == 'yes' %}<path class="cf-typing-glyph cf-typing-glyph--yes" d="M{{ x + 9 }} {{ y + 16 }}l3.5 3.5 6.5-7"/>{% elif cell.state == 'no' %}<path class="cf-typing-glyph" d="M{{ x + 9 }} {{ y + 16 }}h9"/>{% elif cell.state == 'amb' %}<text class="cf-typing-q" x="{{ x + 14 }}" y="{{ y + 20 }}" text-anchor="middle">?</text>{% endif %}
+<text class="cf-typing-value" x="{{ x + (26 if cell.state in ('cat', 'yes', 'no', 'amb') else 10) }}" y="{{ y + 20 }}">{{ cell.value|truncate(19 if cell.state in ('cat', 'yes', 'no', 'amb') else 21, true, '…', 0) }}</text>
+{% if cell.review %}<g class="cf-typing-review"><circle cx="{{ x + colw - 16 }}" cy="{{ y + 4 }}" r="7"/><path d="M{{ x + colw - 16 }} {{ y + 1 }}v3.4m0 2.2v.2"/></g>{% endif %}</g>{% endfor %}</g>{% endfor %}
+</svg></div>
+<div class="cf-evidence-legends">
+  <div class="cf-legend"><span class="cf-legend-title">Calls</span><ul>
+    <li class="cf-legend-item"><span class="cf-swatch cf-typing-swatch is-yes" aria-hidden="true"></span><span>Present / confirmed (as supplied)</span></li>
+    <li class="cf-legend-item"><span class="cf-swatch cf-typing-swatch is-no" aria-hidden="true"></span><span>Absent</span></li>
+    <li class="cf-legend-item"><span class="cf-swatch cf-typing-swatch is-na" aria-hidden="true"></span><span>Not assessed</span></li>
+    <li class="cf-legend-item"><span class="cf-swatch cf-typing-swatch is-none" aria-hidden="true"></span><span>No characterisation record</span></li>
+    {% if tp.review %}<li class="cf-legend-item"><span class="cf-swatch cf-tone-s-review" aria-hidden="true"></span><span>Sources disagree — review</span></li>{% endif %}
+  </ul></div>
+  {% for block in tp.legend %}<div class="cf-legend"><span class="cf-legend-title">{{ block.field }}</span><ul>{% for entry in block.entries %}<li class="cf-legend-item"><span class="cf-swatch cf-tone-{{ entry.token }}" aria-hidden="true"></span><span>{{ entry.label }}</span></li>{% endfor %}</ul></div>{% endfor %}
+</div>
+{% endcall %}
+{% endif %}
+<details class="cf-disclosure"><summary>{{ icon('chevron-right', 'cf-disclosure-chevron') }}<span>Cohort call distributions (supplied characterisation records)</span></summary><div class="cf-disclosure-body">{{ chart_grid(charts.typing) }}</div></details>
+<h3 class="cf-subheading">Supplied characterisation records</h3>
   {% if characterisation.status == 'not_performed' %}
     <div class="not-performed">Analysis not performed — {{ characterisation.reason }}</div>
   {% else %}

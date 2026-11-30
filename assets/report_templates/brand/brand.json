@@ -1,0 +1,29 @@
+{
+  "wordmark-reversed.png": {
+    "master": "assets/cholera_logos/04_CholeraFlow_Reversed_Dark.png",
+    "size": [
+      440,
+      131
+    ],
+    "background_removed": "#001535",
+    "tagline": false
+  },
+  "logo-primary.png": {
+    "master": "assets/cholera_logos/01_CholeraFlow_Primary_Horizontal.png",
+    "size": [
+      720,
+      220
+    ],
+    "background_removed": "#ffffff",
+    "tagline": true
+  },
+  "mark.png": {
+    "master": "assets/cholera_logos/02_CholeraFlow_Icon_Only.png",
+    "size": [
+      192,
+      172
+    ],
+    "background_removed": "#ffffff",
+    "tagline": true
+  }
+}

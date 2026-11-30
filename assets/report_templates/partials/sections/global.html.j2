@@ -9,6 +9,6 @@
     <div class="not-performed">{{ global.message }}</div>
   {% else %}
     {{ tree_panel(global.tree_view, global.newick, 'global-tree', explorer=views.phylogeny.global) }}
-    {{ tree_panel(global.tree_view, none, 'global-tree-circular', 'circular', explorer=views.phylogeny.global) }}
+    {{ tree_panel(global.tree_view, none, 'global-tree-circular', 'circular', explorer=views.phylogeny.global, details=false) }}
   {% endif %}
 {{ page_footer(page) }}

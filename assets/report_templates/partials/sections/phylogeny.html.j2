@@ -1,14 +1,26 @@
 {%- from 'partials/macros.html.j2' import page_header, page_footer, panel, figure, notice, empty_state, status_badge, badge, sample_id, disclosure, legend, kv, metric_card, tabs, tabpanel -%}
 {%- from 'partials/icons.html.j2' import icon -%}
-{%- from 'visuals.html.j2' import chart_grid, chart_card -%}
 {%- from 'partials/tree.html.j2' import tree_panel -%}
-{%- from 'partials/network.html.j2' import network_panel -%}
 {%- set page = nav.pages['phylogeny'] -%}
-{{ page_header(page, 'The supplied tree, drawn without rerooting, pruning or inferring relationships.') }}
-{% if phylogenetics.tree_view.status == 'ok' %}
-  {{ tree_panel(phylogenetics.tree_view, phylogenetics.newick, 'cohort-tree', explorer=views.phylogeny.cohort) }}
-  {{ tree_panel(phylogenetics.tree_view, none, 'cohort-tree-circular', 'circular', explorer=views.phylogeny.cohort) }}
-{% elif phylogenetics.newick %}<div class="not-performed">Tree view unavailable — {{ phylogenetics.tree_view.reason }}</div>
+{%- set ex = views.phylogeny.cohort -%}
+{{ page_header(page, 'The supplied tree as a workspace: switch layouts, colour tips by any recorded field, highlight reported clusters and open any tip as a sample record. Nothing is rerooted, pruned or inferred.') }}
+{% if phylogenetics.tree_view.status == 'ok' and ex.status == 'ok' %}
+<section class="tree-workspace" data-tree-workspace data-cf-tracks="{{ ex.track_options|tojson|forceescape }}" data-cf-clusters="{{ ex.clusters|tojson|forceescape }}" aria-label="Tree workspace controls">
+  <dl class="tree-facts">
+    <div><dt>Tips</dt><dd>{{ ex.counts.tips }}</dd></div>
+    <div><dt>Report samples linked</dt><dd>{{ ex.counts.linked }} of {{ ex.counts.report_samples }}</dd></div>
+    <div><dt>Internal nodes</dt><dd>{{ ex.counts.internal }}{% if ex.counts.multifurcations %} · {{ ex.counts.multifurcations }} multifurcating{% endif %}</dd></div>
+    <div><dt>Branch lengths</dt><dd>{{ 'As supplied' if ex.layout_mode == 'branch_lengths' else 'Not supplied (equal steps)' }}</dd></div>
+    <div><dt>Reported clusters</dt><dd>{{ ex.clusters|length }} multi-sample</dd></div>
+  </dl>
+  <div class="tree-workspace-controls" data-tree-controls hidden></div>
+  <div class="tree-colour-legend" data-tree-colour-legend hidden></div>
+</section>
+{% if ex.missing_samples %}{% call notice('Report samples without a tip in the supplied tree', 'info', 'circle-alert') %}<p>{{ ex.missing_samples|length }} of {{ ex.counts.report_samples }} report samples have no matching tip: {% for item in ex.missing_samples[:12] %}{{ sample_id(item.id) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if ex.missing_samples|length > 12 %} and {{ ex.missing_samples|length - 12 }} more{% endif %}. They are listed here rather than added to the tree.</p>{% endcall %}{% endif %}
+  {{ tree_panel(phylogenetics.tree_view, phylogenetics.newick, 'cohort-tree', 'rectangular', explorer=ex, details=true) }}
+  {{ tree_panel(phylogenetics.tree_view, none, 'cohort-tree-circular', 'circular', explorer=ex, details=false) }}
+  {{ tree_panel(phylogenetics.tree_view, none, 'cohort-tree-topology', 'topology', explorer=ex, details=false) }}
+{% elif phylogenetics.newick %}{{ empty_state('Tree view unavailable', phylogenetics.tree_view.reason, 'network', 'invalid') }}
 {% else %}<div class="not-performed">Analysis not performed — no phylogenetic tree was supplied.</div>{% endif %}
-{% if tree_diagnostics %}<details class="source-details"><summary>Original IQ-TREE inference diagnostics</summary><pre class="diagnostics">{{ tree_diagnostics }}</pre></details>{% endif %}
+{% if tree_diagnostics %}<details class="cf-disclosure source-details"><summary>{{ icon('chevron-right', 'cf-disclosure-chevron') }}<span>Original IQ-TREE inference diagnostics</span></summary><div class="cf-disclosure-body"><pre class="diagnostics">{{ tree_diagnostics }}</pre></div></details>{% endif %}
 {{ page_footer(page) }}

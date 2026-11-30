@@ -35,6 +35,10 @@
   .cf-hero-meta li strong { color: #111c2e; }
   .cf-hero-meta li { border-color: #cfd8e3; background: #f8fafc; }
   .cf-hero-art { display: none !important; }
+  /* Printing must use the light identity panel even when the screen theme is dark. */
+  :root[data-theme="dark"] .cf-hero-facts > div { background: #fff; }
+  :root[data-theme="dark"] .cf-hero-facts dt { color: #475569; }
+  :root[data-theme="dark"] .cf-hero-facts dd { color: #14213d; }
   .cf-table-wrap, .scroll, .cf-figure-viewport, .chart-viewport, .tree-viewport, .network-viewport { overflow: visible !important; max-height: none !important; height: auto !important; border-color: #d5dde6; }
   .cf-table thead { display: table-header-group; }
   .cf-table thead th { position: static; }

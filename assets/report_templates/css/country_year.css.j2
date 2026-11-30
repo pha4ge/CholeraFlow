@@ -1,0 +1,22 @@
+/* Recorded country × collection-year counts. Kept separate from disease incidence. */
+.cf-chart-cy-summary { margin:4px 0 12px; font-size:12px; line-height:1.6; color:var(--cf-text-2); }
+.cf-chart-cy-summary strong { color:var(--cf-text); font-variant-numeric:tabular-nums; }
+.cf-chart-cy-bound { padding:9px 12px; border-left:3px solid var(--cf-accent); background:var(--cf-surface-2); color:var(--cf-text-2); font-size:12px; line-height:1.55; }
+.cf-chart-cy-viewport { max-height:640px; }
+svg.cf-chart-cy { display:block; width:auto; min-width:0; max-width:none; margin:0 auto; font-family:var(--cf-font-sans); }
+.cf-chart-cy-overline { fill:var(--cf-text-2); font-size:10px; font-weight:700; letter-spacing:1.2px; }
+.cf-chart-cy-year { fill:var(--cf-text); font-size:13px; font-weight:650; }
+.cf-chart-cy-column-count { fill:var(--cf-text-2); font-size:10px; font-variant-numeric:tabular-nums; }
+.cf-chart-cy-country { fill:var(--cf-text); font-size:12px; font-weight:500; }
+.cf-chart-cy-missing-label { fill:var(--cf-text-2); font-style:italic; }
+.cf-chart-cy-rowline { stroke:var(--cf-border); stroke-width:.7; }
+.cf-chart-cy-cell { stroke:var(--cf-surface); stroke-width:1; }
+.cf-chart-cy-zero { fill:var(--cf-surface-2); stroke:var(--cf-border); stroke-width:1; }
+.cf-chart-cy-hatch { stroke:var(--cf-text-2); stroke-width:1.4; stroke-opacity:.24; }
+.cf-chart-cy-count { fill:var(--cf-text); font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--cf-surface); stroke-width:0; }
+.cf-chart-cy-count-high { fill:var(--cf-surface); }
+.cf-chart-cy-total { fill:var(--cf-text-2); font-size:12px; font-weight:650; font-variant-numeric:tabular-nums; }
+.cf-chart-cy-legend-title { fill:var(--cf-text-2); font-size:9px; letter-spacing:.8px; font-weight:700; }
+.cf-chart-cy-legend-text { fill:var(--cf-text-2); font-size:10px; }
+.cf-chart-cy-source-note { color:var(--cf-text-2); font-size:12px; margin:10px 0 0; }
+@media print { .cf-chart-cy-viewport { max-height:none; } svg.cf-chart-cy { min-width:0; } }

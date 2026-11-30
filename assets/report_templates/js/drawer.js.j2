@@ -1,47 +1,318 @@
-/* Structured sample inspection. Original fields remain available in each source tab. */
+/* Sample record, pair inspection and side-by-side comparison (drawer content).
+   Everything shown is read from the report model (CF.samples / CF.data): values
+   are re-displayed verbatim, never recalculated. Nodes are built with CF.el. */
 CF.module("sample-drawer", () => {
-  const kv = fields => {
-    const list = CF.el("dl", {class:"cf-kv"});
-    Object.entries(fields).forEach(([key,value]) => list.append(CF.el("div", null, CF.el("dt",null,key), CF.el("dd",null,value === null || value === undefined || value === "" ? "Not available" : String(value)))));
+  const NA = "Not available";
+  const show = value => (value === null || value === undefined || value === "") ? NA : String(value);
+  const kv = (fields, cls) => {
+    const list = CF.el("dl", {class: "cf-kv" + (cls ? " " + cls : "")});
+    Object.entries(fields).forEach(([key, value]) => {
+      const dd = CF.el("dd", null);
+      if (value instanceof Node) dd.append(value); else dd.textContent = show(value);
+      list.append(CF.el("div", null, CF.el("dt", null, key), dd));
+    });
     return list;
   };
+  const table = (headers, rows, caption) => {
+    const t = CF.el("table", {class: "cf-table cf-table--compact cf-dr-table"});
+    if (caption) t.append(CF.el("caption", {class: "sr-only"}, caption));
+    t.append(CF.el("thead", null, CF.el("tr", null, ...headers.map(h => CF.el("th", {scope: "col"}, h)))));
+    const body = CF.el("tbody");
+    rows.forEach(row => body.append(CF.el("tr", {class: row.cls || null}, ...row.cells.map((cell, index) => {
+      const td = CF.el(index === 0 ? "th" : "td", index === 0 ? {scope: "row"} : null);
+      if (cell instanceof Node) td.append(cell); else td.textContent = show(cell);
+      return td;
+    }))));
+    t.append(body);
+    return CF.el("div", {class: "cf-dr-table-wrap"}, t);
+  };
+  const STATE = {
+    pass: ["pass", "circle-check", "Pass"], warn: ["warn", "triangle-alert", "Warning"], fail: ["fail", "octagon-x", "Fail"],
+    not_assessed: ["na", "ban", "Not assessed"], missing: ["missing", "circle-dashed", "No record"],
+    yes: ["pass", "circle-check", "Reported"], no: ["neutral", "circle-minus", "Not reported"],
+    review: ["review", "git-compare", "Review"],
+  };
+  const badge = (state, label) => {
+    const [tone, icon, text] = STATE[state] || ["neutral", "circle-dot", state];
+    return CF.el("span", {class: "cf-badge cf-badge--" + tone}, CF.icon(icon), CF.el("span", null, label || text));
+  };
+  const chip = (text, token, title) => CF.el("span", {class: "cf-dr-chip", title: title || null},
+    token ? CF.el("span", {class: "cf-swatch cf-tone-" + token, "aria-hidden": "true"}) : null, CF.el("span", null, text));
+  const presence = value => {
+    const text = String(value === undefined || value === null ? "" : value).trim();
+    const folded = text.toLowerCase();
+    if (["present", "yes", "detected", "positive", "true"].includes(folded) || folded.startsWith("present ")) return "yes";
+    if (["absent", "no", "not_detected", "not detected", "negative", "false"].includes(folded) || folded.startsWith("absent ")) return "no";
+    if (["", "na", "n/a", "not_run", "not run", "not_assessed", "unknown"].includes(folded)) return "na";
+    return "other";
+  };
+  const sourceLabel = key => (CF.data.sources || {})[key] || key;
+
+  /* ── Supplied distances (embedded matrices; values verbatim) ──────────── */
+  const matrixIndex = {};
+  const indexFor = key => {
+    if (matrixIndex[key] !== undefined) return matrixIndex[key];
+    const matrix = (CF.data.matrices || {})[key];
+    matrixIndex[key] = matrix && matrix.embedded && matrix.cells ? {matrix, rows: new Map((matrix.ids || []).map((id, i) => [id, i]).filter(([id]) => id))} : null;
+    return matrixIndex[key];
+  };
+  const distance = (key, a, b) => {
+    const index = indexFor(key);
+    if (!index || !index.rows.has(a) || !index.rows.has(b)) return null;
+    return index.matrix.cells[index.rows.get(a)][index.rows.get(b)];
+  };
+  const nearest = (key, id, limit) => {
+    const index = indexFor(key);
+    if (!index || !index.rows.has(id)) return null;
+    const row = index.matrix.cells[index.rows.get(id)];
+    const out = [];
+    index.rows.forEach((column, other) => {
+      if (other === id) return;
+      const text = row[column];
+      const value = Number(text);
+      if (text !== "" && Number.isFinite(value)) out.push({id: other, text, value});
+    });
+    out.sort((x, y) => x.value - y.value || CF.collator.compare(x.id, y.id));
+    return out.slice(0, limit || 5);
+  };
+  const UNIT = {snp: "SNPs", cgmlst: "allele differences"};
+  const nearestList = (key, id) => nearest(key, id, 5);
+
+  /* ── Sample record ─────────────────────────────────────────────────────── */
+  const qcState = status => ({pass: "pass", warn: "warn", fail: "fail", not_assessed: "not_assessed"})[status] || "missing";
+  function profile(s) {
+    const box = CF.el("div", {class: "cf-dr-profile"});
+    const chips = CF.el("div", {class: "cf-dr-chips"});
+    chips.append(badge(s.genome_qc ? qcState(s.genome_qc.status) : "missing", s.genome_qc ? "Genome QC: " + (STATE[qcState(s.genome_qc.status)] || [])[2] : "No genome QC record"));
+    const ann = s.annotations || {};
+    [["country", "Country"], ["collection_year", "Year"], ["specimen_type", "Specimen"], ["cluster", "Cluster"]].forEach(([field, label]) => {
+      const entry = ann[field];
+      if (entry && entry.value && entry.value !== "Not available") chips.append(chip(entry.value, entry.token, label + ": " + entry.value));
+    });
+    if (s.typing) {
+      const fields = s.typing.fields || {};
+      ["serogroup", "biotype"].forEach(key => { const f = fields[key]; if (f && f.assessed && f.value) chips.append(chip(f.value, null, f.label + ": " + f.value)); });
+    }
+    if ((s.flags || []).length) chips.append(badge("review", s.flags.length + " to review"));
+    box.append(chips);
+    const coverage = CF.el("ul", {class: "cf-dr-coverage", "aria-label": "Outputs with a record for this sample"});
+    Object.keys(CF.data.sources || {}).forEach(key => {
+      const has = (s.sources || []).includes(key);
+      coverage.append(CF.el("li", {class: has ? "is-present" : "is-absent", title: sourceLabel(key) + (has ? ": record supplied" : ": no record")},
+        CF.icon(has ? "circle-check" : "circle-dashed"), CF.el("span", null, sourceLabel(key))));
+    });
+    box.append(CF.el("p", {class: "cf-dr-label"}, "Records in supplied outputs"), coverage);
+    return box;
+  }
+  function actions(s, container) {
+    const bar = CF.el("div", {class: "cf-dr-actions"});
+    const others = CF.sampleIds.filter(other => other !== s.id);
+    if (others.length) {
+      const select = CF.el("select", {class: "cf-select cf-select--sm", "aria-label": "Compare " + s.id + " with another sample"},
+        CF.el("option", {value: ""}, "Compare with…"), ...others.map(other => CF.el("option", {value: other}, other)));
+      select.addEventListener("change", () => { if (select.value) CF.drawer.openCompare(s.id, select.value, select); });
+      bar.append(CF.el("label", {class: "cf-dr-compare"}, CF.icon("git-compare"), select));
+    }
+    const go = (label, icon, handler) => { const b = CF.el("button", {type: "button", class: "cf-btn cf-btn--sm cf-btn--ghost"}, CF.icon(icon), CF.el("span", null, label)); b.addEventListener("click", handler); bar.append(b); };
+    go("Sample table", "table-2", () => { CF.drawer.close(); CF.go("samples"); CF.raf(() => { const row = CF.bySample(s.id).find(node => node.closest("#samples") && node.tagName === "TR"); if (row) CF.scrollTo(row, {block: "center"}); }); });
+    if ((s.comparative.tree || []).length) go("Tree", "network", () => { CF.drawer.close(); CF.go("phylogeny"); });
+    go("Copy ID", "copy", () => {
+      const done = () => CF.announce("Copied " + s.id);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s.id).then(done, () => CF.announce("Copy is not available in this browser."));
+      else CF.announce("Copy is not available in this browser.");
+    });
+    container.append(bar);
+  }
+  function overviewTab(s, panel) {
+    const derived = s.derived || {};
+    const cluster = s.cluster || {};
+    panel.append(kv({
+      "Country": derived.country, "Collection date": derived.collection_date, "Specimen": derived.specimen_type,
+      "Genome QC": s.genome_qc ? (STATE[qcState(s.genome_qc.status)] || [])[2] : "No record",
+      "Reported cluster": cluster.cluster_id ? (cluster.kind === "multi_sample" ? "Cluster " + cluster.cluster_id + " (" + cluster.component_size + " samples)" : cluster.kind === "singleton" ? "Singleton component " + cluster.cluster_id : "Unassigned") : "No record",
+      "In supplied tree": (s.comparative.tree || []).length ? "Yes · tip " + s.comparative.tree.join(", ") : "No",
+      "Review flags": (s.flags || []).length ? s.flags.map(flag => flag.title).join("; ") : "None",
+    }, "cf-kv--grid"));
+  }
+  function qcTab(s, panel) {
+    const block = (title, record) => {
+      panel.append(CF.el("h4", null, title));
+      if (!record) { panel.append(CF.el("p", {class: "cf-muted"}, "No record in this output. This is not a failed check.")); return; }
+      panel.append(CF.el("p", null, badge(qcState(record.status), (STATE[qcState(record.status)] || [])[2] + (record.raw_status && record.raw_status !== record.status ? " (recorded as “" + record.raw_status + "”)" : ""))));
+      const rows = Object.values(record.metrics || {}).map(metric => ({cells: [metric.label, metric.raw === "" || metric.raw === undefined ? NA : metric.raw, metric.unit || ""]}));
+      if (rows.length) panel.append(table(["Measurement", "Recorded value", "Unit"], rows, title));
+      const extra = {};
+      if (record.busco !== undefined) extra["BUSCO"] = record.busco;
+      if (record.checkm !== undefined) extra["CheckM"] = record.checkm;
+      if (record.reason) extra["Recorded reason"] = record.reason;
+      if (Object.keys(extra).length) panel.append(kv(extra));
+    };
+    block("Genome QC", s.genome_qc);
+    block("Mapping-sequence QC", s.seq_qc);
+    panel.append(CF.el("p", {class: "cf-muted cf-small"}, "Values are shown as recorded. Thresholds are applied by the pipeline, not recalculated here."));
+  }
+  function characterisationTab(s, panel) {
+    panel.append(CF.el("h4", null, "Species and typing"));
+    if (s.typing) {
+      panel.append(table(["Field", "Reported value"], Object.values(s.typing.fields || {}).map(field => ({cells: [field.label, field.assessed ? field.value : "Not assessed"]})), "Typing"));
+    } else panel.append(CF.el("p", {class: "cf-muted"}, "No characterisation record for this sample."));
+    const listing = (title, records, headers, pick) => {
+      panel.append(CF.el("h4", null, title));
+      if (!(records || []).length) { panel.append(CF.el("p", {class: "cf-muted"}, "No record supplied.")); return; }
+      panel.append(table(headers, records.map(record => ({cells: pick(record)})), title));
+    };
+    listing("MLST", s.mlst, ["Scheme", "Sequence type", "Status"], r => [r.scheme, r.sequence_type, r.status]);
+    listing("Reported lineage", s.lineage, ["Scheme", "Lineage", "Status", "Method"], r => [r.scheme, r.lineage, r.status, r.method]);
+    listing("Reported plasmid clusters", s.plasmid, ["Scheme", "Cluster", "Status", "Method"], r => [r.scheme, r.cluster_id, r.status, r.method]);
+    panel.append(CF.el("p", {class: "cf-muted cf-small"}, "Species, serogroup, biotype, sequence type, lineage and plasmid cluster are separate reported classifications; none is inferred from another."));
+  }
+  function markersTab(s, panel) {
+    panel.append(CF.el("h4", null, "Virulence markers"));
+    if (s.virulence && Object.keys(s.virulence.markers || {}).length) {
+      const grid = CF.el("ul", {class: "cf-dr-markers"});
+      Object.entries(s.virulence.markers).forEach(([marker, value]) => {
+        const state = presence(value);
+        grid.append(CF.el("li", {class: "is-" + state, title: marker + ": " + show(value)}, CF.icon(state === "yes" ? "circle-check" : state === "no" ? "circle-minus" : state === "na" ? "ban" : "circle-help"),
+          CF.el("span", {class: "cf-dr-marker"}, marker), CF.el("span", {class: "cf-dr-marker-value"}, show(value))));
+      });
+      panel.append(grid);
+    } else panel.append(CF.el("p", {class: "cf-muted"}, "No virulence record for this sample."));
+    panel.append(CF.el("h4", null, "Antimicrobial resistance markers"));
+    if (s.amr) {
+      const label = {detected: "Marker detected", not_detected: "No marker reported", not_assessed: "Not assessed", unavailable: "Result unavailable"};
+      const rows = Object.values(s.amr.classes || {}).map(entry => ({cls: entry.state === "detected" ? "is-detected" : null, cells: [entry.label, label[entry.state] || show(entry.raw), (entry.genes || []).join(", ") || "—"]}));
+      const sxt = s.amr.sxt_mdr || {};
+      rows.push({cls: sxt.state === "detected" ? "is-detected" : null, cells: ["SXT-associated MDR pattern", label[sxt.state] || show(sxt.raw), (sxt.markers || []).join(", ") || "—"]});
+      panel.append(table(["Drug class", "Reported call", "Genes / markers"], rows, "AMR"));
+    } else panel.append(CF.el("p", {class: "cf-muted"}, "No AMR record for this sample. Missing results are not negative calls."));
+    panel.append(CF.el("p", {class: "cf-muted cf-small"}, "Marker detection does not establish expression, clinical presentation or phenotype. No marker reported is not phenotypic susceptibility."));
+  }
+  function comparativeTab(s, panel) {
+    const cluster = s.cluster || {};
+    panel.append(kv({
+      "Supplied tree tips": (s.comparative.tree || []).join("; ") || "Not in the supplied tree",
+      "SNP matrix label": s.comparative.snp_matrix || "Not in the SNP matrix",
+      "cgMLST matrix label": s.comparative.cgmlst_matrix || "Not in the cgMLST matrix",
+      "Reported cluster": cluster.cluster_id ? cluster.cluster_id + " · " + ({multi_sample: "multi-sample cluster", singleton: "singleton component", unassigned: "unassigned"}[cluster.kind] || cluster.kind) : "No record",
+      "SNP category": cluster.snp_category, "cgMLST category": cluster.cgmlst_category,
+    }));
+    [["snp", "Closest samples by supplied SNP distance"], ["cgmlst", "Closest samples by supplied cgMLST allele distance"]].forEach(([key, title]) => {
+      const rows = nearestList(key, s.id);
+      if (!rows) return;
+      panel.append(CF.el("h4", null, title));
+      if (!rows.length) { panel.append(CF.el("p", {class: "cf-muted"}, "No numeric comparison with another report sample.")); return; }
+      const list = CF.el("ol", {class: "cf-dr-nearest"});
+      rows.forEach(row => {
+        const button = CF.el("button", {type: "button", class: "cf-id cf-id--link", "data-cf-select": row.id}, row.id);
+        const compare = CF.el("button", {type: "button", class: "cf-btn cf-btn--sm cf-btn--ghost", "aria-label": "Compare " + s.id + " with " + row.id}, CF.icon("git-compare"));
+        compare.addEventListener("click", () => CF.drawer.openCompare(s.id, row.id, compare));
+        list.append(CF.el("li", null, button, CF.el("span", {class: "cf-dr-distance"}, row.text + " " + UNIT[key]), compare));
+      });
+      panel.append(list);
+    });
+    panel.append(CF.el("p", {class: "cf-muted cf-small"}, "Ordered by the supplied pairwise distance; ties by identifier. A small genetic distance does not establish direct transmission."));
+  }
+  function provenanceTab(s, panel) {
+    (s.labels || []).forEach(alias => panel.append(CF.el("p", null, "Source identifier: ", CF.el("code", null, alias.label), " · " + alias.source + " · " + alias.method)));
+    panel.append(CF.el("h4", null, "Source records, verbatim"));
+    (s.records || []).forEach(record => panel.append(CF.el("details", {class: "cf-disclosure cf-dr-record"}, CF.el("summary", null, CF.icon("chevron-right", "cf-disclosure-chevron"), CF.el("span", null, record.label)), CF.el("div", {class: "cf-disclosure-body"}, kv(record.fields || {})))));
+    const inputs = (CF.data.inputs || []).filter(input => (s.sources || []).includes(({treefile: "tree", cluster_assignments: "cluster", lineage_assignments: "lineage", plasmid_results: "plasmid"})[input.source] || input.source));
+    if (inputs.length) {
+      panel.append(CF.el("h4", null, "Input files"));
+      panel.append(table(["Input", "File", "SHA-256"], inputs.map(input => ({cells: [input.label || input.source, input.filename || input.file || input.name, CF.el("code", {class: "cf-dr-hash"}, show(input.sha256))]})), "Input files"));
+    }
+    panel.append(CF.el("p", {class: "cf-muted cf-small"}, "Hashes identify report inputs; file presence does not establish biological validity."));
+  }
   CF.renderers.sample = (id, container) => {
     const s = CF.samples.get(id);
-    (s.flags || []).forEach(flag => container.append(CF.el("div", {class:"cf-notice cf-notice--review"}, CF.el("p",null,flag.message))));
-    const tabs = CF.el("div", {"data-cf-tabs":""});
-    const groups = [
-      ["Overview", null], ["Quality control", ["genome_qc","seq_qc"]],
-      ["Characterisation", ["typing","mlst","lineage","plasmid"]],
-      ["Marker results", ["virulence","amr"]], ["Comparative results", ["cluster"]], ["Provenance", []]
-    ];
-    groups.forEach(([label, sources], index) => {
-      const panel = CF.el("section", {class:"cf-tabpanel", id:"cf-sample-tab-"+index, "data-tab-title":label});
-      // enhanceTabs uses data-title, and headings remain readable without tab enhancement.
+    container.append(profile(s));
+    actions(s, container);
+    (s.flags || []).forEach(flag => container.append(CF.el("div", {class: "cf-notice cf-notice--review"}, CF.icon("git-compare"), CF.el("div", null, CF.el("p", {class: "cf-notice-title"}, flag.title), CF.el("p", null, flag.message)))));
+    const tabs = CF.el("div", {"data-cf-tabs": ""});
+    [["Overview", overviewTab], ["Quality control", qcTab], ["Characterisation", characterisationTab],
+     ["Marker results", markersTab], ["Comparative results", comparativeTab], ["Provenance", provenanceTab]].forEach(([label, render], index) => {
+      const panel = CF.el("section", {class: "cf-tabpanel", id: "cf-sample-tab-" + index, "data-tab-title": label});
       panel.dataset.title = label;
-      panel.append(CF.el("h3",null,label));
-      if (sources === null) panel.append(kv({Country:s.derived.country, "Collection date":s.derived.collection_date, Specimen:s.derived.specimen_type, "Genome QC":s.derived.qc_status, Sources:s.sources.map(key=>CF.data.sources[key]||key).join(", ")}));
-      else if (label === "Provenance") {
-        (s.labels||[]).forEach(alias=>panel.append(CF.el("p",null,"Source identifier: "+alias.label+" · "+alias.source+" · "+alias.method)));
-        (CF.data.inputs||[]).filter(input => s.sources.includes(({treefile:"tree",cluster_assignments:"cluster",lineage_assignments:"lineage",plasmid_results:"plasmid"})[input.source]||input.source)).forEach(input=>panel.append(kv(input)));
-        panel.append(CF.el("p",null,"Hashes identify report inputs; file presence does not establish biological validity."));
-      } else {
-        const records = s.records.filter(record=>sources.includes(record.source));
-        records.forEach(record=>panel.append(CF.el("h4",null,record.label),kv(record.fields)));
-        if (!records.length) panel.append(CF.el("p",{class:"cf-muted"},"No source records supplied for this category."));
-        if (label === "Comparative results") panel.append(kv({"Supplied tree tips":s.comparative.tree.join("; ")||"Not available", "SNP matrix label":s.comparative.snp_matrix, "cgMLST matrix label":s.comparative.cgmlst_matrix}));
-        if (label === "Marker results") panel.append(CF.el("p",{class:"cf-muted"},"Marker detection does not establish expression or phenotype. Missing results are not negative calls."));
-      }
+      panel.append(CF.el("h3", {class: "cf-tabpanel-title"}, label));
+      render(s, panel);
       tabs.append(panel);
     });
-    container.append(tabs); CF.enhanceTabs(container);
+    container.append(tabs);
+    CF.enhanceTabs(container);
   };
+
+  /* ── Pair inspection (matrix cells) ────────────────────────────────────── */
   CF.renderers.pair = (detail, container) => {
-    container.append(kv({"Sample A":detail.a,"Sample B":detail.b,"Supplied distance":String(detail.value)+" "+detail.unit,"Source":detail.source||"Supplied matrix"}));
-    [detail.a,detail.b].forEach(label=>{
-      const id=CF.resolve(label); if(!id)return;
-      const s=CF.samples.get(id); const button=CF.el("button",{type:"button",class:"cf-btn"},"Inspect "+label);
-      button.addEventListener("click",()=>CF.select(id)); container.append(button,kv({Country:s.derived.country,"Collection date":s.derived.collection_date,"QC":s.derived.qc_status}));
+    container.append(CF.el("div", {class: "cf-dr-pair"},
+      CF.el("span", {class: "cf-dr-pair-value"}, String(detail.value)), CF.el("span", {class: "cf-dr-pair-unit"}, detail.unit || ""),
+      CF.el("span", {class: "cf-dr-pair-source"}, detail.source || "Supplied matrix")));
+    container.append(kv({"Sample A": detail.a, "Sample B": detail.b, "Distance metric": detail.metricLabel || detail.unit, "Source": detail.source || "Supplied matrix"}));
+    const ids = [detail.a, detail.b].map(label => CF.resolve(label));
+    ids.forEach((id, index) => {
+      if (!id) return;
+      const s = CF.samples.get(id);
+      const button = CF.el("button", {type: "button", class: "cf-btn cf-btn--sm"}, CF.icon("test-tube"), CF.el("span", null, "Open " + [detail.a, detail.b][index]));
+      button.addEventListener("click", () => CF.select(id));
+      container.append(CF.el("div", {class: "cf-dr-pair-sample"}, button, kv({Country: s.derived.country, "Collection date": s.derived.collection_date, "Genome QC": s.derived.qc_status, "Reported cluster": s.derived.cluster})));
     });
-    container.append(CF.el("p",{class:"cf-muted"},"A supplied genetic distance does not establish direct transmission. SNP differences and allele differences are separate metrics."));
+    if (ids[0] && ids[1] && ids[0] !== ids[1]) {
+      const compare = CF.el("button", {type: "button", class: "cf-btn cf-btn--primary cf-btn--sm"}, CF.icon("git-compare"), CF.el("span", null, "Compare both records side by side"));
+      compare.addEventListener("click", () => CF.drawer.openCompare(ids[0], ids[1], compare));
+      container.append(compare);
+    }
+    container.append(CF.el("p", {class: "cf-muted"}, "A supplied genetic distance does not establish direct transmission. SNP differences and allele differences are separate metrics."));
+  };
+
+  /* ── Side-by-side comparison of two sample records ─────────────────────── */
+  const fieldRows = s => {
+    const d = s.derived || {};
+    const rows = [
+      ["Metadata", "Country", d.country], ["Metadata", "Collection date", d.collection_date], ["Metadata", "Specimen", d.specimen_type],
+      ["Quality control", "Genome QC", s.genome_qc ? s.genome_qc.status : "No record"],
+      ["Quality control", "Mapping-sequence QC", s.seq_qc ? s.seq_qc.status : "No record"],
+    ];
+    Object.values((s.genome_qc || {}).metrics || {}).forEach(metric => rows.push(["Quality control", metric.label + (metric.unit ? " (" + metric.unit + ")" : ""), metric.raw]));
+    Object.values((s.typing || {}).fields || {}).forEach(field => rows.push(["Characterisation", field.label, field.assessed ? field.value : "Not assessed"]));
+    if (!s.typing) ["Species confirmation", "Serogroup", "Biotype", "CTX prophage", "SXT element"].forEach(label => rows.push(["Characterisation", label, "No record"]));
+    rows.push(["Characterisation", "MLST", d.mlst], ["Characterisation", "Lineage", d.lineage], ["Characterisation", "Plasmid cluster", d.plasmid_cluster]);
+    Object.entries((s.virulence || {}).markers || {}).forEach(([marker, value]) => rows.push(["Virulence markers", marker, value]));
+    Object.values((s.amr || {}).classes || {}).forEach(entry => rows.push(["AMR drug classes", entry.label, entry.state === "detected" ? "Detected: " + (entry.genes || []).join(", ") : ({not_detected: "No marker reported", not_assessed: "Not assessed", unavailable: "Result unavailable"})[entry.state] || entry.raw]));
+    if (s.amr) rows.push(["AMR drug classes", "SXT-associated MDR pattern", (s.amr.sxt_mdr || {}).state]);
+    rows.push(["Comparative", "Reported cluster", d.cluster], ["Comparative", "In supplied tree", d.in_tree ? "Yes" : "No"]);
+    return rows;
+  };
+  CF.drawer.openCompare = (a, b, trigger) => {
+    const A = CF.samples.get(a); const B = CF.samples.get(b);
+    if (!A || !B) return;
+    CF.drawer.open({eyebrow: "Side-by-side comparison", title: a + " · " + b, trigger, render: container => {
+      const distances = CF.el("div", {class: "cf-dr-pair cf-dr-pair--double"});
+      [["snp", "SNP distance"], ["cgmlst", "cgMLST allele distance"]].forEach(([key, label]) => {
+        const value = distance(key, a, b);
+        distances.append(CF.el("div", null, CF.el("span", {class: "cf-dr-label"}, label),
+          CF.el("span", {class: "cf-dr-pair-value"}, value === null ? "—" : value === "" ? "NA" : value),
+          CF.el("span", {class: "cf-dr-pair-unit"}, value === null ? "not in the supplied matrix" : value === "" ? "missing in the supplied matrix" : UNIT[key])));
+      });
+      container.append(distances);
+      const left = new Map(fieldRows(A).map(([group, label, value]) => [group + "\u0000" + label, value]));
+      const right = new Map(fieldRows(B).map(([group, label, value]) => [group + "\u0000" + label, value]));
+      const keys = Array.from(new Set([...left.keys(), ...right.keys()]));
+      let group = null; let differing = 0;
+      const t = CF.el("table", {class: "cf-table cf-table--compact cf-dr-compare-table"});
+      t.append(CF.el("thead", null, CF.el("tr", null, CF.el("th", {scope: "col"}, "Field"), CF.el("th", {scope: "col", class: "cf-id"}, a), CF.el("th", {scope: "col", class: "cf-id"}, b))));
+      const body = CF.el("tbody");
+      keys.forEach(key => {
+        const [section, label] = key.split("\u0000");
+        if (section !== group) { group = section; body.append(CF.el("tr", {class: "cf-dr-group"}, CF.el("th", {scope: "colgroup", colspan: "3"}, section))); }
+        const x = show(left.has(key) ? left.get(key) : "No record"); const y = show(right.has(key) ? right.get(key) : "No record");
+        const differs = x !== y;
+        if (differs) differing += 1;
+        body.append(CF.el("tr", {class: differs ? "is-different" : null}, CF.el("th", {scope: "row"}, label), CF.el("td", null, x), CF.el("td", null, y)));
+      });
+      t.append(body);
+      container.append(CF.el("p", {class: "cf-dr-compare-summary"}, CF.icon("git-compare"), CF.el("span", null, differing + " of " + keys.length + " displayed fields differ (highlighted).")));
+      container.append(CF.el("div", {class: "cf-dr-table-wrap"}, t));
+      [a, b].forEach(id => { const open = CF.el("button", {type: "button", class: "cf-btn cf-btn--sm"}, CF.icon("test-tube"), CF.el("span", null, "Open " + id)); open.addEventListener("click", () => CF.select(id)); container.append(open); });
+      container.append(CF.el("p", {class: "cf-muted cf-small"}, "Values are re-displayed from each sample's supplied records. Matching values do not establish relatedness and differing values are not a measure of genetic distance."));
+    }});
   };
 });

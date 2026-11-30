@@ -1,27 +1,47 @@
 {%- from 'partials/macros.html.j2' import page_header, page_footer, panel, figure, notice, empty_state, status_badge, badge, sample_id, disclosure, legend, kv, metric_card, tabs, tabpanel -%}
 {%- from 'partials/icons.html.j2' import icon -%}
-{%- from 'visuals.html.j2' import chart_grid, chart_card -%}
-{%- from 'partials/tree.html.j2' import tree_panel -%}
-{%- from 'partials/network.html.j2' import network_panel -%}
 {%- set page = nav.pages['overview'] -%}
 {%- set m = model -%}
-<div class="cf-hero">
-<svg class="cf-hero-art" viewBox="0 0 240 190" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M30 134C23 95 45 43 104 31" stroke-width="18" stroke-linecap="round"/><path d="M104 31c26-8 20-25 44-17s21 24 46 12"/><path d="M62 160h42v-35h38v-32h54M104 160h57v14h35"/><circle cx="62" cy="160" r="4"/><circle cx="196" cy="93" r="4"/><circle cx="196" cy="174" r="4"/><path d="M151 47v25m-10-15h20m-61 35v17m-8-9h17" opacity=".5"/></g></svg>
+{%- set ov = views.overview -%}
+{%- set mx = ov.matrix -%}
+{%- set brand = brand|default({}) -%}
+<header class="cf-hero" aria-labelledby="cf-hero-title">
   <div class="cf-hero-text">
-    <p class="cf-hero-eyebrow">CholeraFlow</p>
-    <h1 class="cf-hero-title">Genomic Surveillance Explorer</h1>
+    <p class="cf-hero-eyebrow">{% if brand.mark %}<img class="cf-hero-eyebrow-mark" src="{{ brand.mark.uri }}" width="22" height="{{ (22 * brand.mark.height / brand.mark.width)|round|int }}" alt="">{% endif %}<span>CholeraFlow</span><span class="cf-hero-eyebrow-sep" aria-hidden="true"></span><span>Genomic surveillance report</span></p>
+    {% if brand.logo_primary %}<img class="cf-print-logo" src="{{ brand.logo_primary.uri }}" width="300" height="{{ (300 * brand.logo_primary.height / brand.logo_primary.width)|round|int }}" alt="CholeraFlow — Vibrio cholerae genomic surveillance pipeline">{% endif %}
+    <h1 class="cf-hero-title" id="cf-hero-title">Genomic Surveillance Explorer</h1>
     <p class="cf-hero-subtitle">Interactive genomic characterisation and outbreak investigation report for <em>Vibrio cholerae</em></p>
-    <ul class="cf-hero-meta" aria-label="Report identity">
-      <li>{{ icon('package') }}<span>Pipeline <strong>{{ run.version }}</strong></span></li>
-      <li>{{ icon('calendar') }}<span>Generated <strong>{{ run.generated_at or run.date }}</strong></span></li>
-      <li>{{ icon('workflow') }}<span>Mode <strong>{{ run.mode }}</strong></span></li>
-      {% if run.run_id %}<li>{{ icon('hash') }}<span>Run <strong class="cf-mono">{{ run.run_id }}</strong></span></li>{% endif %}
-      <li>{{ icon('users') }}<span>Cohort <strong>{{ m.sample_count }}</strong> sample identifiers</span></li>
-      <li>{{ icon('wifi-off') }}<span>Offline, self-contained</span></li>
-      {% if demo|default(false) %}<li class="is-demo">{{ icon('flask-conical') }}<span><strong>Synthetic demonstration</strong></span></li>{% endif %}
-    </ul>
+    <dl class="cf-hero-facts" aria-label="Report identity">
+      <div><dt>{{ icon('package') }}Pipeline</dt><dd>CholeraFlow {{ run.version }}</dd></div>
+      <div><dt>{{ icon('calendar') }}Generated</dt><dd><time datetime="{{ ov.hero.generated_iso }}">{{ ov.hero.generated }}</time></dd></div>
+      <div><dt>{{ icon('workflow') }}Analysis mode</dt><dd>{{ run.mode }}</dd></div>
+      <div><dt>{{ icon('hash') }}Run identifier</dt><dd class="cf-mono">{{ run.run_id if run.run_id else 'Not recorded' }}</dd></div>
+      <div><dt>{{ icon('users') }}Cohort</dt><dd>{{ m.sample_count }} sample{{ '' if m.sample_count == 1 else 's' }}</dd></div>
+      <div><dt>{{ icon('wifi-off') }}Report file</dt><dd>Offline, self-contained</dd></div>
+    </dl>
+    {% if demo|default(false) %}<p class="cf-hero-demo">{{ icon('flask-conical') }}<span><strong>Synthetic demonstration</strong> — not validated surveillance results.</span></p>{% endif %}
   </div>
-</div>
+  <div class="cf-hero-art" aria-hidden="true">
+    <svg class="cf-hero-flow" viewBox="0 0 440 260" focusable="false">
+      <g fill="none" stroke-linecap="round">
+        <path class="cf-hero-stream cf-hero-stream--1" d="M96 132C178 132 196 46 286 46s88 2 154 2"/>
+        <path class="cf-hero-stream cf-hero-stream--2" d="M96 132C188 132 214 92 300 92s82 1 140 1"/>
+        <path class="cf-hero-stream cf-hero-stream--3" d="M96 132h344"/>
+        <path class="cf-hero-stream cf-hero-stream--2" d="M96 132C188 132 214 172 300 172s82-1 140-1"/>
+        <path class="cf-hero-stream cf-hero-stream--4" d="M96 132C178 132 196 218 286 218s88-2 154-2"/>
+      </g>
+      <g class="cf-hero-stops">
+        <circle cx="236" cy="64" r="4.5"/><circle cx="330" cy="46.6" r="4.5"/>
+        <circle cx="262" cy="97" r="4.5"/><circle cx="372" cy="92.6" r="4.5"/>
+        <circle cx="214" cy="132" r="4.5"/><circle cx="318" cy="132" r="4.5"/><circle cx="410" cy="132" r="4.5"/>
+        <circle cx="262" cy="167" r="4.5"/><circle cx="372" cy="171.4" r="4.5"/>
+        <circle cx="236" cy="200" r="4.5"/><circle cx="330" cy="217.4" r="4.5"/>
+      </g>
+      <g class="cf-hero-terminals"><circle cx="430" cy="48" r="7"/><circle cx="430" cy="93" r="7"/><circle cx="430" cy="132" r="7"/><circle cx="430" cy="171" r="7"/><circle cx="430" cy="216" r="7"/></g>
+    </svg>
+    {% if brand.mark %}<img class="cf-hero-emblem" src="{{ brand.mark.uri }}" width="{{ brand.mark.width }}" height="{{ brand.mark.height }}" alt="">{% endif %}
+  </div>
+</header>
 {{ page_header(page, 'Headline results with their denominators, records that need review and which analyses supplied results. Every card links to its evidence.') }}
 <div class="cf-metric-grid" role="list">
   {% for metric in m.metrics if metric.primary %}<div role="listitem">{{ metric_card(metric) }}</div>{% endfor %}
@@ -44,11 +64,38 @@
     <ul class="cf-finding-list">{% for item in m.findings.coverage %}<li class="cf-finding cf-finding--{{ item.tone }}">{{ icon(item.icon) }}<a href="{{ item.href }}">{{ item.text }}</a></li>{% endfor %}</ul>
   {% endcall %}</div>
 </div>
+{% set evidence_caption = (mx.n ~ ' sample' ~ ('' if mx.n == 1 else 's') ~ ' × ' ~ mx.field_count ~ ' evidence fields. ' ~ mx.order_rule) if mx.status == 'ok' else none %}
+{% call figure('overview-evidence', 'Cohort evidence matrix', 'Every report sample on one row and every supplied evidence field in a column, re-displayed from the source outputs.', scope='filterable', exports=('svg', 'png', 'csv'), cls='cf-evidence', caption=evidence_caption, note='Cells show reported calls exactly as supplied; nothing is inferred, reconciled or scored. An unfilled marker cell is not phenotypic susceptibility, and inclusion in a comparative output is not evidence of transmission. Select a row to open the full sample record; column headings open the evidence page.') %}
+  {% if mx.status == 'ok' %}
+  <div class="cf-evidence-scroll" role="region" aria-label="Cohort evidence matrix (scrollable)" tabindex="0">
+    <svg class="cf-svg cf-evidence-svg" viewBox="0 0 {{ mx.width }} {{ mx.height }}" width="{{ mx.width }}" height="{{ mx.height }}" role="img" aria-labelledby="overview-evidence-title overview-evidence-desc" data-cf-export="" data-cf-evidence="{{ ov.matrix_lookup|tojson|forceescape }}" data-row-h="{{ mx.row_h }}" data-top="{{ mx.top }}">
+      <desc id="overview-evidence-desc">{{ mx.n }} samples by {{ mx.field_count }} evidence fields. {{ mx.order_rule }} Each row can be selected to open the sample record. Column summaries give reported calls over assessed samples.</desc>
+      <g class="cf-ev-groups">{% for group in mx.groups %}{% if group.display %}<text class="cf-ev-group" x="{{ group.x }}" y="13"><title>{{ group.label }}</title>{{ group.display }}</text>{% endif %}<line class="cf-ev-group-rule" x1="{{ group.x }}" x2="{{ group.x + group.width }}" y1="21" y2="21"/>{% endfor %}</g>
+      <g class="cf-ev-heads">{% for column in mx.columns %}<a href="{{ {'metadata': '#metadata', 'qc': '#qc', 'typing': '#typing', 'virulence': '#virulence', 'amr': '#amr', 'review': '#overview-review'}.get(column.group, '#phylogeny' if column.key == 'cmp_tree' else '#snp' if column.key == 'cmp_snp_matrix' else '#cgmlst' if column.key == 'cmp_cgmlst_matrix' else '#clusters') }}" class="cf-ev-head-link"><text class="cf-ev-head" transform="translate({{ column.cx + 4 }} {{ mx.top - 9 }}) rotate(-58)"><title>{{ column.label }} · {{ column.summary.title }}</title>{{ column.label|truncate(22, true, '…', 0) }}</text></a>{% endfor %}</g>
+      <g class="cf-ev-cells">{% for path in mx.paths %}<path class="{{ path.cls }}" d="{{ path.d }}"/>{% endfor %}</g>
+      <g class="cf-ev-glyphs">{% for glyph in mx.glyphs %}<path class="cf-ev-glyph cf-ev-glyph--{{ glyph.tone }}" d="{{ glyph.d }}"/>{% endfor %}</g>
+      {% if mx.labels %}<g class="cf-ev-labels">{% for row in mx.rows %}<text class="cf-ev-label" x="{{ mx.label_w - 10 }}" y="{{ row.cy + 4 }}" text-anchor="end">{{ row.label }}</text>{% if row.flags %}<circle class="cf-ev-flag" cx="{{ mx.label_w - 4 }}" cy="{{ row.cy }}" r="2.6"/>{% endif %}{% endfor %}</g>{% else %}<text class="cf-ev-axis-note" x="{{ mx.label_w - 6 }}" y="{{ mx.top + 10 }}" text-anchor="end" transform="rotate(-90 {{ mx.label_w - 6 }} {{ mx.top + 10 }})">{{ mx.n }} samples ↓</text>{% endif %}
+      <g class="cf-ev-sum">{% for column in mx.columns %}<rect class="cf-ev-sum-track" x="{{ column.x + 2 }}" y="{{ mx.summary_y - 5 }}" width="{{ mx.cell_w - 4 }}" height="3" rx="1.5"/><rect class="cf-ev-sum-bar" x="{{ column.x + 2 }}" y="{{ mx.summary_y - 5 }}" width="{{ ((mx.cell_w - 4) * column.summary.fraction)|round(1) }}" height="3" rx="1.5"><title>{{ column.label }}: {{ column.summary.title }}</title></rect>{% if mx.summary_numbers %}<text class="cf-ev-sum-text" x="{{ column.cx }}" y="{{ mx.summary_y + 11 }}" text-anchor="middle">{{ column.summary.text }}</text>{% endif %}{% endfor %}</g>
+      <g class="cf-ev-hits">{% for row in mx.rows %}<rect class="cf-ev-hit" x="0" y="{{ row.y }}" width="{{ mx.width }}" height="{{ mx.row_h }}" data-cf-sample="{{ row.id }}" data-cf-select="{{ row.id }}" aria-label="Open the record for sample {{ row.id }}"/>{% endfor %}</g>
+    </svg>
+  </div>
+  <div class="cf-evidence-legends">
+    <div class="cf-legend cf-evidence-states"><span class="cf-legend-title">Cells</span><ul>
+      {% for state in mx.states %}<li class="cf-legend-item"><span class="cf-swatch cf-ev-swatch cf-ev-swatch--{{ state.state }}" aria-hidden="true"></span><span>{{ state.label }}</span></li>{% endfor %}
+      {% for entry in mx.status_legend %}<li class="cf-legend-item"><span class="cf-swatch cf-tone-{{ entry.token }}" aria-hidden="true"></span><span>QC {{ entry.label|lower }}</span></li>{% endfor %}
+    </ul></div>
+    {% for block in mx.categorical_legends %}<div class="cf-legend"><span class="cf-legend-title">{{ block.label }}</span><ul>{% for entry in block.entries %}<li class="cf-legend-item"><span class="cf-swatch cf-tone-{{ entry.token }}" aria-hidden="true"></span><span>{{ entry.label }}</span></li>{% endfor %}{% if block.more %}<li class="cf-legend-item cf-muted">+{{ block.more }} more (see the {{ block.label|lower }} page)</li>{% endif %}</ul></div>{% endfor %}
+  </div>
+  {% if mx.omitted %}<p class="cf-evidence-omitted">{{ icon('circle-minus') }}<span>Not shown because no records were supplied: {{ mx.omitted|join(', ') }}.</span></p>{% endif %}
+  {% else %}
+  {{ empty_state('No evidence to display', mx.reason, 'table-2', 'not_supplied') }}
+  {% endif %}
+{% endcall %}
 <div id="overview-availability">{% call panel('Analysis availability', 'layers', 'Report-file availability for this run. A non-empty results file is not proof that an analysis completed successfully or that its results are biologically valid.') %}
   <div class="cf-availability" role="list">
     {% for row in m.availability %}<a class="cf-availability-item" href="#{{ row.page }}" role="listitem" data-state="{{ row.state }}">
       <span class="cf-availability-name">{{ row.label }}</span>{{ status_badge(row.state) }}
-      <span class="cf-availability-detail">{% if row.coverage %}{{ row.coverage[0] }} of {{ row.coverage[1] }} samples{% else %}{{ row.file_status }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}</span>
+      <span class="cf-availability-detail">{% if row.coverage %}<span class="cf-availability-meter" aria-hidden="true"><span style="width: {{ (100 * row.coverage[0] / row.coverage[1])|round(1) if row.coverage[1] else 0 }}%"></span></span>{{ row.coverage[0] }} of {{ row.coverage[1] }} samples{% else %}{{ row.file_status }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}</span>
     </a>{% endfor %}
   </div>
   <details class="cf-disclosure"><summary>{{ icon('chevron-right', 'cf-disclosure-chevron') }}<span>What the availability states mean</span></summary><div class="cf-disclosure-body"><dl class="cf-kv">{% for key, state in m.availability_states.items() %}<div><dt>{{ status_badge(key) }}</dt><dd>{{ state.description }}</dd></div>{% endfor %}</dl></div></details>
