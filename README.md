@@ -1,4 +1,6 @@
-# CholeraFlow
+<p align="center">
+  <img src="assets/cholera_logos/01_CholeraFlow_Primary_Horizontal.png" width="1000" alt="CholeraFlow workflow: validated sequence inputs and Bactopia QC feed characterisation, SNP and optional cgMLST comparisons, followed by an offline outbreak report." />
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Active-success" alt="Status: Active" />
